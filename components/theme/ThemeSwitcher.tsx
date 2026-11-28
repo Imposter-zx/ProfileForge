@@ -1,7 +1,7 @@
 // components/theme/ThemeSwitcher.tsx
 "use client";
 
-import React from "react";
+import React, { useSyncExternalStore } from "react";
 import { Sun, Moon } from "lucide-react";
 import { useStore } from "@/lib/store";
 
@@ -10,14 +10,19 @@ export interface ThemeSwitcherProps {
   className?: string;
 }
 
+const subscribe = () => () => {};
+const getSnapshot = () => true;
+const getServerSnapshot = () => false;
+
 export function ThemeSwitcher({
   compact = false,
   className = "",
 }: ThemeSwitcherProps) {
+  const isClient = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
   const theme = useStore((s) => s.theme);
   const setTheme = useStore((s) => s.setTheme);
 
-  const isLight = theme === "light";
+  const isLight = isClient ? theme === "light" : false;
   const toggleTheme = () => setTheme(isLight ? "dark" : "light");
 
   return (

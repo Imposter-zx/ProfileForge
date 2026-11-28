@@ -67,35 +67,35 @@
   --card-border: var(--border-base);
 }
 
-/* ─── LIGHT THEME ─────────────────────────────────────────────────────────── */
+/* ─── LIGHT THEME (Professional Paper & Ink) ──────────────────────────────── */
 [data-theme="light"] {
   /* Core backgrounds */
-  --bg-base: #f4f6fb;
+  --bg-base: #f8fafc;
   --bg-surface: #ffffff;
   --bg-panel: #ffffff;
-  --bg-raised: #f8f9fd;
-  --bg-muted: #eef0f8;
-  --bg-hover: rgba(99, 102, 241, 0.06);
-  --bg-active: rgba(99, 102, 241, 0.12);
+  --bg-raised: #f8fafc;
+  --bg-muted: #f1f5f9;
+  --bg-hover: #f1f5f9;
+  --bg-active: #eef2ff;
 
   /* Text */
   --text-primary: #0f172a;
   --text-secondary: #475569;
   --text-muted: #64748b;
   --text-disabled: #94a3b8;
-  --text-inverse: #f8fafc;
+  --text-inverse: #ffffff;
 
   /* Borders */
   --border-base: #e2e8f0;
   --border-muted: #f1f5f9;
-  --border-hover: #c7d2fe;
-  --border-focus: #6366f1;
+  --border-hover: #cbd5e1;
+  --border-focus: #4f46e5;
 
-  /* Accent (same brand, works on light) */
+  /* Accent (crisp indigo/violet brand) */
   --accent-primary: #4f46e5;
   --accent-primary-hover: #4338ca;
   --accent-secondary: #7c3aed;
-  --accent-muted: rgba(99, 102, 241, 0.1);
+  --accent-muted: rgba(79, 70, 229, 0.08);
   --accent-text: #4f46e5;
 
   /* Status */
@@ -103,28 +103,28 @@
   --color-success-muted: rgba(5, 150, 105, 0.1);
   --color-error: #dc2626;
   --color-error-muted: rgba(220, 38, 38, 0.08);
-  --color-warning: #d97706;
+  --color-warning: #b45309;
 
   /* Scroll */
   --scrollbar-track: #f1f5f9;
-  --scrollbar-thumb: rgba(99, 102, 241, 0.2);
-  --scrollbar-thumb-hover: rgba(99, 102, 241, 0.4);
+  --scrollbar-thumb: rgba(100, 116, 139, 0.28);
+  --scrollbar-thumb-hover: rgba(100, 116, 139, 0.48);
 
-  /* Glassmorphism (lighter) */
-  --glass-bg: rgba(255, 255, 255, 0.85);
-  --glass-border: rgba(99, 102, 241, 0.12);
-  --glass-hover-border: rgba(99, 102, 241, 0.35);
-  --glass-hover-shadow: rgba(99, 102, 241, 0.12);
+  /* Glassmorphism */
+  --glass-bg: rgba(255, 255, 255, 0.9);
+  --glass-border: #e2e8f0;
+  --glass-hover-border: #a5b4fc;
+  --glass-hover-shadow: rgba(79, 70, 229, 0.12);
 
   /* Grid pattern */
-  --grid-line: rgba(99, 102, 241, 0.045);
+  --grid-line: rgba(15, 23, 42, 0.035);
 
   /* Shadows */
-  --shadow-card: 0 2px 16px -2px rgba(15, 23, 42, 0.1);
-  --shadow-raised: 0 6px 24px -6px rgba(15, 23, 42, 0.14);
+  --shadow-card: 0 1px 3px rgba(15, 23, 42, 0.05), 0 8px 24px -6px rgba(15, 23, 42, 0.08);
+  --shadow-raised: 0 4px 12px rgba(15, 23, 42, 0.06), 0 16px 36px -8px rgba(15, 23, 42, 0.12);
 
   /* Backdrop overlay */
-  --overlay-bg: rgba(15, 23, 42, 0.5);
+  --overlay-bg: rgba(15, 23, 42, 0.45);
 
   /* legacy aliases */
   --background: var(--bg-base);
@@ -148,8 +148,7 @@ body {
   font-family: var(--font-sans);
   overflow-x: hidden;
   min-height: 100vh;
-  /* smooth theme transition */
-  transition: background-color 0.25s ease, color 0.25s ease;
+  transition: background-color 0.2s ease, color 0.2s ease;
 }
 
 /* ─── CUSTOM SCROLLBAR ────────────────────────────────────────────────────── */
@@ -202,13 +201,13 @@ pre {
 
 /* ─── FOCUS RING ──────────────────────────────────────────────────────────── */
 :focus-visible {
-  outline: 2px solid rgba(99, 102, 241, 0.75);
+  outline: 2px solid var(--border-focus);
   outline-offset: 2px;
 }
 
-/* ─── THEME-AWARE COMPONENT OVERRIDES ────────────────────────────────────── */
+/* ─── LIGHT THEME OVERRIDES ───────────────────────────────────────────────── */
 
-/* Base page & arbitrary dark hex backgrounds */
+/* 1. Base & arbitrary dark hex backgrounds */
 [data-theme="light"] .bg-\[\#090a0f\],
 [data-theme="light"] .bg-\[\#090a0f\]\/85,
 [data-theme="light"] .bg-\[\#0a0c13\] {
@@ -228,29 +227,16 @@ pre {
 }
 
 [data-theme="light"] .bg-\[\#161b22\] {
-  background-color: var(--bg-raised) !important;
+  background-color: var(--bg-muted) !important;
 }
 
-/* Keep explicit dark ASCII terminals dark for bright ASCII art legibility */
-[data-theme="light"] .ascii-terminal {
-  background-color: #0f172a !important;
-  border-color: #cbd5e1 !important;
-  color: #f1f5f9 !important;
-  box-shadow: var(--shadow-raised) !important;
-}
-[data-theme="light"] .ascii-terminal .text-slate-400 {
-  color: #94a3b8 !important;
-}
-[data-theme="light"] .ascii-terminal .border-slate-800 {
-  border-color: #1e293b !important;
-}
-
-/* Slate background hierarchy -> crisp paper/card hierarchy */
+/* 2. Slate background hierarchy -> crisp paper/card hierarchy */
 [data-theme="light"] .bg-slate-950,
 [data-theme="light"] .bg-slate-950\/90,
 [data-theme="light"] .bg-slate-950\/80,
 [data-theme="light"] .bg-slate-950\/60,
-[data-theme="light"] .bg-slate-950\/50 {
+[data-theme="light"] .bg-slate-950\/50,
+[data-theme="light"] .bg-slate-950\/40 {
   background-color: var(--bg-muted) !important;
 }
 
@@ -264,6 +250,7 @@ pre {
 [data-theme="light"] .bg-slate-900\/50,
 [data-theme="light"] .bg-slate-900\/40 {
   background-color: var(--bg-surface) !important;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
 }
 
 [data-theme="light"] .bg-slate-800,
@@ -283,10 +270,10 @@ pre {
 [data-theme="light"] .hover\:bg-slate-800\/60:hover,
 [data-theme="light"] .hover\:bg-slate-800\/50:hover,
 [data-theme="light"] .hover\:bg-slate-700\/80:hover {
-  background-color: var(--bg-hover) !important;
+  background-color: #e2e8f0 !important;
 }
 
-/* Borders */
+/* 3. Borders */
 [data-theme="light"] .border-slate-800,
 [data-theme="light"] .border-slate-800\/80,
 [data-theme="light"] .border-slate-800\/70,
@@ -303,22 +290,9 @@ pre {
   border-color: var(--border-hover) !important;
 }
 
-/* Text hierarchy */
+/* 4. Text hierarchy (with !important so Tailwind @layer utilities cannot override) */
 [data-theme="light"] .text-white {
-  color: var(--text-primary);
-}
-
-[data-theme="light"] [class*="bg-indigo-6"] .text-white,
-[data-theme="light"] [class*="bg-indigo-5"] .text-white,
-[data-theme="light"] [class*="bg-purple-6"] .text-white,
-[data-theme="light"] [class*="bg-emerald-6"] .text-white,
-[data-theme="light"] [class*="bg-gradient-"] .text-white,
-[data-theme="light"] [class*="bg-indigo-6"].text-white,
-[data-theme="light"] [class*="bg-indigo-5"].text-white,
-[data-theme="light"] [class*="bg-purple-6"].text-white,
-[data-theme="light"] [class*="bg-emerald-6"].text-white,
-[data-theme="light"] [class*="bg-gradient-"].text-white {
-  color: #ffffff !important;
+  color: var(--text-primary) !important;
 }
 
 [data-theme="light"] .text-slate-100,
@@ -331,7 +305,8 @@ pre {
   color: var(--text-secondary) !important;
 }
 
-[data-theme="light"] .text-slate-500 {
+[data-theme="light"] .text-slate-500,
+[data-theme="light"] .text-slate-600 {
   color: var(--text-muted) !important;
 }
 
@@ -341,7 +316,29 @@ pre {
   color: var(--text-primary) !important;
 }
 
-/* WCAG AA Accent & Semantic Text on Light Surfaces */
+/* Keep white text ONLY on explicit .on-accent and solid bg-indigo-600/emerald-600 pills/buttons */
+[data-theme="light"] .on-accent,
+[data-theme="light"] .on-accent *,
+[data-theme="light"] .bg-indigo-600.text-white,
+[data-theme="light"] .bg-indigo-600.text-white *,
+[data-theme="light"] .bg-emerald-600.text-white,
+[data-theme="light"] .bg-emerald-600.text-white * {
+  color: #ffffff !important;
+}
+
+/* Active segmented pills (e.g. Navbar active link, Split/Editor/Preview, GitHub Profile/Raw .md) */
+[data-theme="light"] .bg-slate-800,
+[data-theme="light"] .bg-slate-800\/90 {
+  background-color: #ffffff !important;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+}
+
+[data-theme="light"] .onboarding-banner {
+  background: linear-gradient(to right, #eef2ff, #ffffff, #f5f3ff) !important;
+  border-color: #c7d2fe !important;
+}
+
+/* 5. WCAG AA Accent & Semantic Text on Light Surfaces */
 [data-theme="light"] .text-indigo-300,
 [data-theme="light"] .text-indigo-400 {
   color: #4f46e5 !important;
@@ -373,7 +370,26 @@ pre {
   background-image: linear-gradient(to right, #4f46e5, #7c3aed, #db2777) !important;
 }
 
-/* Inputs, Selects & Placeholders */
+/* 6. ASCII Terminal Cards — MUST come AFTER .bg-slate-950 rules so it stays dark! */
+[data-theme="light"] div.ascii-terminal {
+  background-color: #0f172a !important;
+  border-color: #cbd5e1 !important;
+  color: #f1f5f9 !important;
+  box-shadow: 0 20px 40px -15px rgba(15, 23, 42, 0.25) !important;
+}
+[data-theme="light"] div.ascii-terminal .text-slate-400,
+[data-theme="light"] div.ascii-terminal .text-slate-500 {
+  color: #94a3b8 !important;
+}
+[data-theme="light"] div.ascii-terminal .text-indigo-400,
+[data-theme="light"] div.ascii-terminal .text-indigo-300 {
+  color: #a5b4fc !important;
+}
+[data-theme="light"] div.ascii-terminal .border-slate-800 {
+  border-color: #1e293b !important;
+}
+
+/* 7. Inputs, Selects & Placeholders */
 [data-theme="light"] input,
 [data-theme="light"] select,
 [data-theme="light"] textarea {
@@ -383,41 +399,42 @@ pre {
 [data-theme="light"] textarea::placeholder {
   color: var(--text-muted) !important;
 }
+[data-theme="light"] textarea,
+[data-theme="light"] .import-textarea {
+  background: var(--bg-muted) !important;
+  border-color: var(--border-base) !important;
+  color: var(--text-primary) !important;
+}
 
-/* Navbar header */
+/* 8. Navbar, Toolbar, Dropdowns, Modals & Toasts */
 [data-theme="light"] header.navbar-header {
   background: rgba(255, 255, 255, 0.92) !important;
   border-bottom-color: var(--border-base) !important;
-  box-shadow: 0 1px 12px -2px rgba(15, 23, 42, 0.06);
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
 }
 
-/* Studio toolbar */
 [data-theme="light"] header.studio-toolbar {
   background: var(--bg-surface) !important;
   border-bottom-color: var(--border-base) !important;
 }
 
-/* Sidebar / panel backgrounds */
 [data-theme="light"] .studio-sidebar {
   background: var(--bg-surface) !important;
   border-color: var(--border-base) !important;
 }
 
-/* Dropdown menus */
 [data-theme="light"] [role="menu"] {
   background: var(--bg-surface) !important;
   border-color: var(--border-base) !important;
   box-shadow: var(--shadow-raised) !important;
 }
 
-/* Toast */
 [data-theme="light"] .studio-toast {
   background: var(--bg-surface) !important;
   border-color: var(--border-base) !important;
   color: var(--text-primary) !important;
 }
 
-/* Modal & Backdrop */
 [data-theme="light"] [role="dialog"] {
   background: var(--bg-surface) !important;
   border-color: var(--border-base) !important;
@@ -428,7 +445,6 @@ pre {
   background-color: var(--overlay-bg) !important;
 }
 
-/* Shadow softening on light surfaces */
 [data-theme="light"] .shadow-2xl {
   box-shadow: var(--shadow-raised) !important;
 }
@@ -439,7 +455,7 @@ pre {
   color: #c7d2fe;
 }
 [data-theme="light"] ::selection {
-  background: rgba(99, 102, 241, 0.2);
+  background: rgba(79, 70, 229, 0.16);
   color: #3730a3;
 }
 

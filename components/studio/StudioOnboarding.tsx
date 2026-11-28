@@ -49,7 +49,7 @@ export function StudioOnboarding() {
     <div
       role="region"
       aria-label="Welcome to README Studio"
-      className="border-b border-indigo-500/30 bg-gradient-to-r from-indigo-950/60 via-[#0e1222] to-purple-950/50 px-4 py-3 shrink-0"
+      className="onboarding-banner border-b border-indigo-500/30 bg-gradient-to-r from-indigo-950/60 via-[#0e1222] to-purple-950/50 px-4 py-3 shrink-0"
     >
       <div className="max-w-7xl mx-auto flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div className="flex items-start sm:items-center gap-3">

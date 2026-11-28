@@ -427,7 +427,7 @@ export function StudioLayout() {
           onClick={() => setMobilePane("sections")}
           className={`flex-1 flex items-center justify-center gap-1.5 py-1.5 rounded-lg text-xs font-medium transition-colors ${
             mobilePane === "sections"
-              ? "bg-indigo-600 text-white"
+              ? "on-accent bg-indigo-600 text-white"
               : "bg-slate-900 text-slate-400 hover:text-white"
           }`}
         >
@@ -439,7 +439,7 @@ export function StudioLayout() {
           onClick={() => setMobilePane("editor")}
           className={`flex-1 flex items-center justify-center gap-1.5 py-1.5 rounded-lg text-xs font-medium transition-colors ${
             mobilePane === "editor"
-              ? "bg-indigo-600 text-white"
+              ? "on-accent bg-indigo-600 text-white"
               : "bg-slate-900 text-slate-400 hover:text-white"
           }`}
         >
@@ -451,7 +451,7 @@ export function StudioLayout() {
           onClick={() => setMobilePane("preview")}
           className={`flex-1 flex items-center justify-center gap-1.5 py-1.5 rounded-lg text-xs font-medium transition-colors ${
             mobilePane === "preview"
-              ? "bg-indigo-600 text-white"
+              ? "on-accent bg-indigo-600 text-white"
               : "bg-slate-900 text-slate-400 hover:text-white"
           }`}
         >
