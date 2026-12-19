@@ -23,6 +23,7 @@ import {
   Layers,
   Sliders,
   Eye,
+  Palette,
 } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { SectionPanel } from "./SectionPanel";
@@ -33,6 +34,7 @@ import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
 import { PublishModal } from "@/components/github/PublishModal";
 import { ThemeSwitcher } from "@/components/theme/ThemeSwitcher";
+import { TemplatePresetBar } from "@/components/templates/TemplatePresetBar";
 import { useGitHubAuth } from "@/hooks/useGitHubAuth";
 import { compileReadmeMarkdown } from "@/lib/readme/compiler";
 import { exportProjectJson } from "@/lib/readme/importer";
@@ -63,6 +65,7 @@ export function StudioLayout() {
 
   const [isPublishModalOpen, setIsPublishModalOpen] = useState(false);
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
+  const [isPresetsModalOpen, setIsPresetsModalOpen] = useState(false);
   const [importText, setImportText] = useState("");
   const [importError, setImportError] = useState<string | null>(null);
   const [isZipping, setIsZipping] = useState(false);
@@ -328,6 +331,16 @@ export function StudioLayout() {
         <div className="flex items-center gap-1.5 sm:gap-2">
           <ThemeSwitcher compact />
 
+          <Button
+            onClick={() => setIsPresetsModalOpen(true)}
+            variant="outline"
+            size="sm"
+            leftIcon={<Palette className="w-3.5 h-3.5 text-indigo-400" />}
+            title="Customize README Theme & Presets"
+          >
+            <span className="hidden lg:inline">Presets</span>
+          </Button>
+
           {isConnected && user ? (
             <div className="hidden xl:flex items-center gap-2 px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-800 text-xs text-slate-300">
               {user.avatar_url && (
@@ -587,6 +600,22 @@ export function StudioLayout() {
         isOpen={isPublishModalOpen}
         onClose={() => setIsPublishModalOpen(false)}
       />
+
+      {/* README THEME PRESETS & CUSTOMIZATION MODAL */}
+      <Modal
+        isOpen={isPresetsModalOpen}
+        onClose={() => setIsPresetsModalOpen(false)}
+        title="README Theme Presets & Styling"
+        subtitle="Apply reusable GitHub-safe color palettes, badge styles, and header designs"
+        maxWidth="2xl"
+      >
+        <TemplatePresetBar
+          onApplied={(msg) => {
+            showToast(msg, true);
+            setIsPresetsModalOpen(false);
+          }}
+        />
+      </Modal>
     </div>
   );
 }

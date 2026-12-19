@@ -24,7 +24,15 @@ import {
   importMarkdownToSections,
   importProjectJson,
 } from "../lib/readme/importer";
-import { STARTER_TEMPLATES } from "../lib/readme/templates";
+import {
+  DISCOVERY_CATEGORY_LABELS,
+  STARTER_TEMPLATES,
+  getTemplateMetadata,
+} from "../lib/readme/templates";
+import {
+  TEMPLATE_PRESETS,
+  applyThemeToSections,
+} from "../lib/readme/template-presets";
 import { createSafeStorage, DEFAULT_SECTIONS, useStore } from "../lib/store";
 
 describe("lib/readme/compiler.ts", () => {
@@ -399,5 +407,53 @@ describe("lib/store.ts", () => {
     assert.equal(useStore.getState().hasDismissedOnboarding, true);
     useStore.getState().resetOnboarding();
     assert.equal(useStore.getState().hasDismissedOnboarding, false);
+  });
+
+  it("tracks activeTemplateId, favoriteTemplateIds, recentTemplateIds, and applies presets with undo", () => {
+    useStore.getState().applyTemplate("cyberpunk-developer", {
+      presetId: "neon-purple",
+      badgeStyle: "flat-square",
+    });
+
+    const stateAfterApply = useStore.getState();
+    assert.equal(stateAfterApply.activeTemplateId, "cyberpunk-developer");
+    assert.equal(stateAfterApply.activePresetId, "neon-purple");
+    assert.ok(stateAfterApply.recentTemplateIds.includes("cyberpunk-developer"));
+
+    const mdAfterApply = compileReadmeMarkdown(stateAfterApply.sections);
+    assert.match(mdAfterApply, /style=flat-square|style="flat-square"|synthwave/);
+
+    // Favorites toggle
+    useStore.getState().toggleFavoriteTemplate("cyberpunk-developer");
+    assert.ok(useStore.getState().favoriteTemplateIds.includes("cyberpunk-developer"));
+    useStore.getState().toggleFavoriteTemplate("cyberpunk-developer");
+    assert.ok(!useStore.getState().favoriteTemplateIds.includes("cyberpunk-developer"));
+
+    // Preset application & undo
+    useStore.getState().applyThemePreset("matrix-green");
+    assert.equal(useStore.getState().activePresetId, "matrix-green");
+    const matrixMd = compileReadmeMarkdown(useStore.getState().sections);
+    assert.match(matrixMd, /00FF41|radical/);
+
+    useStore.getState().undo();
+    assert.equal(compileReadmeMarkdown(useStore.getState().sections), mdAfterApply);
+  });
+
+  it("exposes normalized template metadata and all 7 reusable presets", () => {
+    assert.ok(TEMPLATE_PRESETS.length >= 7);
+    for (const tmpl of STARTER_TEMPLATES) {
+      const meta = getTemplateMetadata(tmpl);
+      assert.ok(meta.themeConfig.presetId);
+      assert.ok(meta.discoveryCategory in DISCOVERY_CATEGORY_LABELS);
+      assert.ok(meta.supportedCustomizations.length > 0);
+    }
+
+    const base = STARTER_TEMPLATES[0].createSections({ username: "octocat" });
+    const themed = applyThemeToSections(base, {
+      presetId: "ocean-blue",
+      badgeStyle: "for-the-badge",
+    });
+    const compiled = compileReadmeMarkdown(themed);
+    assert.ok(compiled.length > 0);
   });
 });

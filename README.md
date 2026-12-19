@@ -1,36 +1,74 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# ProfileForge
 
-## Getting Started
+**ProfileForge** is a visual GitHub Profile README studio with a modular design system, 14+ customizable README templates, 217+ animated/static ASCII art pieces, Shields.io badge & widget builders, live GitHub Markdown preview, and direct GitHub publishing.
 
-First, run the development server:
+Live app: https://imposter-zx.github.io/ProfileForge/
+
+---
+
+## Design System Architecture
+
+- **CSS Custom Properties ([app/globals.css](app/globals.css)):** Centralized dark (`[data-theme="dark"]`, default) and light (`[data-theme="light"]`) tokens covering surface elevation, typography contrast, borders, accents, shadows, radii, and motion preferences (`prefers-reduced-motion`).
+- **TypeScript Design Tokens ([lib/design-system/tokens.ts](lib/design-system/tokens.ts)):** Mirrors the CSS token palette, typography scale, spacing scale, border radii, and elevation tokens.
+- **Reusable UI Primitives ([components/ui/](components/ui/)):** `Button`, `Card`, `Input`, `Select`, `Tabs`, `Modal`, `Badge`, `Spinner`, and `GitHubIcon` with consistent hover, focus-visible, active, disabled, and loading states across both themes.
+
+---
+
+## Template & Preset Architecture
+
+### 1. Scalable Template Registry (`lib/readme/templates.ts`)
+- `STARTER_TEMPLATES` defines **14 distinct templates** across 7 discovery categories (`Developer Profiles`, `Cybersecurity`, `AI & Data`, `Creative & Design`, `Minimal`, `Gaming`, `Open Source`):
+  1. Minimal Developer
+  2. Modern Developer
+  3. Cyberpunk Developer
+  4. Mr. Robot
+  5. AI Engineer
+  6. Full Stack Developer
+  7. Cybersecurity Specialist
+  8. Open Source Developer
+  9. Terminal Style
+  10. Clean Portfolio
+  11. Animated Profile
+  12. Gaming Developer
+  13. Data Scientist
+  14. Creative Designer
+- Each `StarterTemplate` includes `id`, `name`, `tagline`, `description`, `badge`, `category`, `discoveryCategory`, `previewAsciiSlug`, optional `themeConfig`, `supportedCustomizations`, and `createSections(profile)`.
+- `getTemplateMetadata(template)` normalizes theme defaults, discovery category, and supported customization options without requiring boilerplate in every entry.
+
+### 2. Adding a New Template
+1. Append a new `StarterTemplate` entry to `STARTER_TEMPLATES` in `lib/readme/templates.ts`.
+2. Provide a unique `id`, `discoveryCategory`, `previewAsciiSlug`, `themeConfig` (or map a default preset), and `createSections(profile)` returning valid `ReadmeSection[]`.
+3. Run `npm test` — the template test suite automatically validates every entry in `STARTER_TEMPLATES` for non-empty Markdown compilation and zero export validation errors.
+
+### 3. Reusable Theme Presets & GitHub-Safe Customization (`lib/readme/template-presets.ts`)
+- `TEMPLATE_PRESETS` provides **7 reusable presets**:
+  - `midnight-cyber` (Midnight Cyber)
+  - `matrix-green` (Matrix Green)
+  - `crimson-terminal` (Crimson Terminal)
+  - `monochrome` (Monochrome)
+  - `neon-purple` (Neon Purple)
+  - `minimal-gray` (Minimal Gray)
+  - `ocean-blue` (Ocean Blue)
+- `applyThemeToSections(sections, overrides)` immutably updates Capsule Render headers, ASCII banners, Shields.io badge styles/colors, and GitHub Stats/Streak/Trophy/Activity Graph widget themes while keeping 100% of generated output compatible with GitHub Markdown.
+- Users can preview Desktop, Mobile, and Raw Markdown views in `TemplatePreviewModal`, apply presets inside Studio (`TemplatePresetBar`), undo/redo any change, and restore automatic `templateBackup` snapshots.
+
+---
+
+## Development & Testing
 
 ```bash
+# Install dependencies
+npm install
+
+# Run local dev server
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+
+# TypeScript check, ESLint, unit tests, and production build
+npx tsc --noEmit
+npm run lint
+npm test
+npm run build
+
+# GitHub Pages static export validation
+GITHUB_PAGES=true npm run build
 ```
-
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
-
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
-
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.

@@ -2,6 +2,12 @@
 
 import type { ReadmeSection } from "./compiler";
 import type { AnalyzedProfile } from "../github/analyzer";
+import {
+  getPresetById,
+  type TemplateCustomizationOption,
+  type TemplatePresetId,
+  type TemplateThemeConfig,
+} from "./template-presets";
 
 export type TemplateCategory =
   | "minimal"
@@ -13,6 +19,25 @@ export type TemplateCategory =
   | "gaming"
   | "portfolio";
 
+export type DiscoveryCategory =
+  | "developer-profiles"
+  | "cybersecurity"
+  | "ai-data"
+  | "creative-design"
+  | "minimal"
+  | "gaming"
+  | "open-source";
+
+export const DISCOVERY_CATEGORY_LABELS: Record<DiscoveryCategory, string> = {
+  "developer-profiles": "Developer Profiles",
+  cybersecurity: "Cybersecurity",
+  "ai-data": "AI & Data",
+  "creative-design": "Creative & Design",
+  minimal: "Minimal",
+  gaming: "Gaming",
+  "open-source": "Open Source",
+};
+
 export interface StarterTemplate {
   id: string;
   name: string;
@@ -20,8 +45,77 @@ export interface StarterTemplate {
   description: string;
   badge: string;
   category: TemplateCategory;
+  discoveryCategory?: DiscoveryCategory;
   previewAsciiSlug: string;
+  themeConfig?: TemplateThemeConfig;
+  supportedCustomizations?: TemplateCustomizationOption[];
   createSections: (profile: Partial<AnalyzedProfile>) => ReadmeSection[];
+}
+
+const DEFAULT_PRESET_BY_ID: Record<string, TemplatePresetId> = {
+  "minimal-developer": "minimal-gray",
+  "modern-developer": "ocean-blue",
+  "cyberpunk-developer": "midnight-cyber",
+  "mr-robot": "matrix-green",
+  "ai-engineer": "ocean-blue",
+  "full-stack-developer": "neon-purple",
+  "cybersecurity-specialist": "crimson-terminal",
+  "open-source-developer": "ocean-blue",
+  "terminal-style": "matrix-green",
+  "clean-portfolio": "monochrome",
+  "animated-profile": "neon-purple",
+  "gaming-developer": "crimson-terminal",
+  "data-scientist": "ocean-blue",
+  "creative-designer": "neon-purple",
+};
+
+const DEFAULT_DISCOVERY_BY_ID: Record<string, DiscoveryCategory> = {
+  "minimal-developer": "minimal",
+  "modern-developer": "developer-profiles",
+  "cyberpunk-developer": "creative-design",
+  "mr-robot": "cybersecurity",
+  "ai-engineer": "ai-data",
+  "full-stack-developer": "developer-profiles",
+  "cybersecurity-specialist": "cybersecurity",
+  "open-source-developer": "open-source",
+  "terminal-style": "developer-profiles",
+  "clean-portfolio": "minimal",
+  "animated-profile": "creative-design",
+  "gaming-developer": "gaming",
+  "data-scientist": "ai-data",
+  "creative-designer": "creative-design",
+};
+
+const ALL_CUSTOMIZATIONS: TemplateCustomizationOption[] = [
+  "colors",
+  "headerStyle",
+  "badgeStyle",
+  "widgetTheme",
+  "sectionVisibility",
+  "sectionOrder",
+  "socials",
+  "skills",
+];
+
+/**
+ * Returns normalized metadata (themeConfig, discoveryCategory, supportedCustomizations)
+ * for any StarterTemplate so future templates work without boilerplate.
+ */
+export function getTemplateMetadata(tmpl: StarterTemplate): {
+  themeConfig: TemplateThemeConfig;
+  discoveryCategory: DiscoveryCategory;
+  supportedCustomizations: TemplateCustomizationOption[];
+} {
+  const presetId = DEFAULT_PRESET_BY_ID[tmpl.id] ?? "midnight-cyber";
+  return {
+    themeConfig: tmpl.themeConfig ?? getPresetById(presetId).theme,
+    discoveryCategory:
+      tmpl.discoveryCategory ??
+      DEFAULT_DISCOVERY_BY_ID[tmpl.id] ??
+      "developer-profiles",
+    supportedCustomizations:
+      tmpl.supportedCustomizations ?? ALL_CUSTOMIZATIONS,
+  };
 }
 
 export const STARTER_TEMPLATES: StarterTemplate[] = [
@@ -1035,6 +1129,194 @@ export const STARTER_TEMPLATES: StarterTemplate[] = [
           align: "center",
           data: {
             widget: { type: "stats", username, theme: "gruvbox", hideBorder: true },
+          },
+        },
+      ];
+    },
+  },
+
+  // 13. Data Scientist
+  {
+    id: "data-scientist",
+    name: "Data Scientist",
+    tagline: "Python data stack, Kaggle/research highlights, experiment metrics, and clean tables",
+    description:
+      "Tailored for Data Scientists and Analytics Engineers showcasing reproducible pipelines, statistical modeling, and open datasets.",
+    badge: "AI & Data",
+    category: "datascience",
+    discoveryCategory: "ai-data",
+    previewAsciiSlug: "dna-helix",
+    createSections: (p) => {
+      const username = p.username || "octocat";
+      const name = p.name || username;
+      return [
+        {
+          id: "ds-capsule",
+          type: "capsule-render",
+          title: "Data Science Banner",
+          enabled: true,
+          align: "center",
+          data: {
+            capsule: {
+              type: "shark",
+              color: "0:0284C7,100:2563EB",
+              height: 175,
+              text: name,
+              fontSize: 40,
+              fontColor: "ffffff",
+              desc: "Data Scientist • Statistical Modeling • Reproducible Pipelines",
+              descSize: 15,
+              animation: "fadeIn",
+              section: "header",
+            },
+          },
+        },
+        {
+          id: "ds-about",
+          type: "about-me",
+          title: "Research & Focus",
+          enabled: true,
+          align: "left",
+          data: {
+            markdown: [
+              "- 📊 Turning raw telemetry into interpretable **statistical & causal models**",
+              "- 🧪 Experimenting with **Polars, DuckDB, PyTorch, and dbt**",
+              "- 📝 Publishing open notebooks & reproducible benchmarks",
+            ].join("\n"),
+          },
+        },
+        {
+          id: "ds-table",
+          type: "table",
+          title: "Core Domains",
+          enabled: true,
+          data: {
+            headers: ["Domain", "Tooling", "Focus"],
+            rows: [
+              ["Analytics & ETL", "Python, SQL, DuckDB, Polars", "Sub-second transformations"],
+              ["Modeling", "scikit-learn, XGBoost, PyTorch", "Time-series & uplift"],
+              ["Visualization", "Plotly, Observable, Matplotlib", "Executive storytelling"],
+            ],
+          },
+        },
+        {
+          id: "ds-skills",
+          type: "skills",
+          title: "Data Stack",
+          enabled: true,
+          align: "center",
+          data: {
+            badges: [
+              { label: "", message: "Python", color: "3776AB", logo: "python", style: "for-the-badge" },
+              { label: "", message: "Pandas", color: "150458", logo: "pandas", style: "for-the-badge" },
+              { label: "", message: "Jupyter", color: "F37626", logo: "jupyter", style: "for-the-badge" },
+              { label: "", message: "PostgreSQL", color: "4169E1", logo: "postgresql", style: "for-the-badge" },
+            ],
+          },
+        },
+        {
+          id: "ds-stats",
+          type: "top-languages",
+          title: "Top Languages",
+          enabled: true,
+          align: "center",
+          data: {
+            widget: { type: "top-langs", username, theme: "cobalt", hideBorder: true, layout: "compact" },
+          },
+        },
+      ];
+    },
+  },
+
+  // 14. Creative Designer
+  {
+    id: "creative-designer",
+    name: "Creative Designer",
+    tagline: "Design systems, typography-led bio, Figma/Motion stack, and visual portfolio showcase",
+    description:
+      "Crafted for Design Engineers, UI/UX Architects, and Creative Coders combining design tokens with interactive web craft.",
+    badge: "Design",
+    category: "creative",
+    discoveryCategory: "creative-design",
+    previewAsciiSlug: "aurora-fjord",
+    createSections: (p) => {
+      const username = p.username || "octocat";
+      const name = p.name || username;
+      return [
+        {
+          id: "cd-capsule",
+          type: "capsule-render",
+          title: "Design Studio Header",
+          enabled: true,
+          align: "center",
+          data: {
+            capsule: {
+              type: "wave",
+              color: "0:8B5CF6,100:EC4899",
+              height: 190,
+              text: name,
+              fontSize: 44,
+              fontColor: "ffffff",
+              desc: "Design Engineer • Design Systems • Creative Coding",
+              descSize: 16,
+              animation: "twinkling",
+              section: "header",
+            },
+          },
+        },
+        {
+          id: "cd-quote",
+          type: "quote",
+          title: "Design Philosophy",
+          enabled: true,
+          data: {
+            quote: "Details are not the details. They make the design.",
+            author: "Charles Eames",
+          },
+        },
+        {
+          id: "cd-skills",
+          type: "skills",
+          title: "Design & Frontend Craft",
+          enabled: true,
+          align: "center",
+          data: {
+            badges: [
+              { label: "", message: "Figma", color: "F24E1E", logo: "figma", style: "for-the-badge" },
+              { label: "", message: "React", color: "20232A", logo: "react", style: "for-the-badge" },
+              { label: "", message: "Tailwind CSS", color: "06B6D4", logo: "tailwindcss", style: "for-the-badge" },
+              { label: "", message: "Three.js", color: "000000", logo: "threedotjs", style: "for-the-badge" },
+            ],
+          },
+        },
+        {
+          id: "cd-projects",
+          type: "featured-projects",
+          title: "Selected Craft",
+          enabled: true,
+          data: {
+            projects: [
+              {
+                name: "Spectrum UI Kit",
+                description: "Accessible multi-theme component library & token compiler.",
+                url: `https://github.com/${username}`,
+                language: "TypeScript",
+                stars: 340,
+              },
+            ],
+          },
+        },
+        {
+          id: "cd-socials",
+          type: "socials",
+          title: "Connect",
+          enabled: true,
+          align: "center",
+          data: {
+            links: [
+              { platform: "GitHub", url: `https://github.com/${username}`, color: "181717", logo: "github" },
+              { platform: "Dribbble", url: "https://dribbble.com", color: "EA4C89", logo: "dribbble" },
+            ],
           },
         },
       ];

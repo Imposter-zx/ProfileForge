@@ -54,8 +54,18 @@
   --grid-line: rgba(255, 255, 255, 0.03);
 
   /* Shadows */
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
   --shadow-card: 0 4px 24px -4px rgba(0, 0, 0, 0.5);
   --shadow-raised: 0 8px 32px -8px rgba(0, 0, 0, 0.6);
+  --shadow-glow: 0 0 24px -4px rgba(99, 102, 241, 0.3);
+
+  /* Radius & transitions */
+  --radius-sm: 0.375rem;
+  --radius-md: 0.5rem;
+  --radius-lg: 0.75rem;
+  --radius-xl: 1rem;
+  --transition-fast: 150ms cubic-bezier(0.16, 1, 0.3, 1);
+  --transition-base: 220ms cubic-bezier(0.16, 1, 0.3, 1);
 
   /* Backdrop overlay */
   --overlay-bg: rgba(0, 0, 0, 0.8);
@@ -120,8 +130,18 @@
   --grid-line: rgba(15, 23, 42, 0.035);
 
   /* Shadows */
+  --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
   --shadow-card: 0 1px 3px rgba(15, 23, 42, 0.05), 0 8px 24px -6px rgba(15, 23, 42, 0.08);
   --shadow-raised: 0 4px 12px rgba(15, 23, 42, 0.06), 0 16px 36px -8px rgba(15, 23, 42, 0.12);
+  --shadow-glow: 0 0 20px -4px rgba(79, 70, 229, 0.18);
+
+  /* Radius & transitions */
+  --radius-sm: 0.375rem;
+  --radius-md: 0.5rem;
+  --radius-lg: 0.75rem;
+  --radius-xl: 1rem;
+  --transition-fast: 150ms cubic-bezier(0.16, 1, 0.3, 1);
+  --transition-base: 220ms cubic-bezier(0.16, 1, 0.3, 1);
 
   /* Backdrop overlay */
   --overlay-bg: rgba(15, 23, 42, 0.45);

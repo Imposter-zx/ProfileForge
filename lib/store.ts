@@ -4,11 +4,16 @@ import { createJSONStorage, persist, type StateStorage } from "zustand/middlewar
 import type { AnalyzedProfile } from "./github/analyzer";
 import type { ReadmeSection } from "./readme/compiler";
 import type { AsciiCategory } from "./ascii/catalog";
-import { STARTER_TEMPLATES } from "./readme/templates";
+import { STARTER_TEMPLATES, getTemplateMetadata } from "./readme/templates";
+import {
+  applyThemeToSections,
+  type TemplatePresetId,
+  type TemplateThemeConfig,
+} from "./readme/template-presets";
 import { importMarkdownToSections, importProjectJson } from "./readme/importer";
 
 export const STORAGE_KEY = "profile-forge-storage";
-export const STORAGE_SCHEMA_VERSION = 3;
+export const STORAGE_SCHEMA_VERSION = 4;
 
 export type AppTheme = "dark" | "light";
 
@@ -55,6 +60,10 @@ export interface StoreState {
   // --- Templates & Backups ---
   templateBackup: TemplateBackup | null;
   savedTemplates: SavedCustomTemplate[];
+  activeTemplateId: string | null;
+  favoriteTemplateIds: string[];
+  recentTemplateIds: string[];
+  activePresetId: TemplatePresetId | null;
 
   // --- Studio UI ---
   previewMode: "split" | "editor" | "preview";
@@ -102,12 +111,18 @@ export interface StoreState {
   resetWorkspace: () => void;
 
   // Templates & Custom Templates
-  applyTemplate: (templateId: string) => void;
+  applyTemplate: (
+    templateId: string,
+    themeOverrides?: Partial<TemplateThemeConfig>
+  ) => void;
   restoreTemplateBackup: () => void;
   saveCustomTemplate: (name: string, description?: string) => SavedCustomTemplate;
   deleteCustomTemplate: (id: string) => void;
   duplicateTemplate: (templateId: string) => SavedCustomTemplate | null;
   applyCustomTemplate: (id: string) => void;
+  toggleFavoriteTemplate: (templateId: string) => void;
+  applyThemePreset: (presetId: TemplatePresetId) => void;
+  applyCustomTheme: (overrides: Partial<TemplateThemeConfig>) => void;
   initDefaultSectionsFromProfile: (profile: AnalyzedProfile) => void;
 
   // History controls
@@ -309,6 +324,10 @@ export const useStore = create<StoreState>()(
       // Templates & Backups
       templateBackup: null,
       savedTemplates: [],
+      activeTemplateId: null,
+      favoriteTemplateIds: [],
+      recentTemplateIds: [],
+      activePresetId: "midnight-cyber",
 
       // Studio UI
       previewMode: "split",
@@ -504,8 +523,16 @@ export const useStore = create<StoreState>()(
         });
       },
 
-      applyTemplate: (templateId) => {
-        const { analyzedProfile, username, sections, projectTitle, historyPast, savedTemplates } = get();
+      applyTemplate: (templateId, themeOverrides) => {
+        const {
+          analyzedProfile,
+          username,
+          sections,
+          projectTitle,
+          historyPast,
+          savedTemplates,
+          recentTemplateIds,
+        } = get();
         const starter = STARTER_TEMPLATES.find((t) => t.id === templateId);
         const custom = !starter ? savedTemplates.find((t) => t.id === templateId) : undefined;
 
@@ -519,6 +546,7 @@ export const useStore = create<StoreState>()(
 
         let newSections: ReadmeSection[];
         let newTitle: string;
+        let nextPresetId: TemplatePresetId | null = get().activePresetId;
 
         if (starter) {
           const profile = analyzedProfile || {
@@ -527,10 +555,21 @@ export const useStore = create<StoreState>()(
           };
           newSections = starter.createSections(profile);
           newTitle = `${starter.name} Profile`;
+          const meta = getTemplateMetadata(starter);
+          nextPresetId = themeOverrides?.presetId ?? meta.themeConfig.presetId;
         } else {
           newSections = cloneSections(custom!.sections);
           newTitle = custom!.name;
         }
+
+        if (themeOverrides) {
+          newSections = applyThemeToSections(newSections, themeOverrides);
+        }
+
+        const nextRecent = [
+          templateId,
+          ...recentTemplateIds.filter((id) => id !== templateId),
+        ].slice(0, 6);
 
         set({
           templateBackup: backup,
@@ -540,6 +579,9 @@ export const useStore = create<StoreState>()(
           selectedSectionId: newSections[0]?.id ?? null,
           collapsedSectionIds: [],
           projectTitle: newTitle,
+          activeTemplateId: templateId,
+          recentTemplateIds: nextRecent,
+          activePresetId: nextPresetId,
           lastSavedAt: new Date().toISOString(),
         });
       },
@@ -619,6 +661,43 @@ export const useStore = create<StoreState>()(
         get().applyTemplate(id);
       },
 
+      toggleFavoriteTemplate: (templateId) => {
+        const { favoriteTemplateIds } = get();
+        if (favoriteTemplateIds.includes(templateId)) {
+          set({
+            favoriteTemplateIds: favoriteTemplateIds.filter((id) => id !== templateId),
+          });
+        } else {
+          set({
+            favoriteTemplateIds: [...favoriteTemplateIds, templateId],
+          });
+        }
+      },
+
+      applyThemePreset: (presetId) => {
+        const { sections, historyPast } = get();
+        const updated = applyThemeToSections(sections, { presetId });
+        set({
+          historyPast: [...historyPast.slice(-20), sections],
+          historyFuture: [],
+          sections: updated,
+          activePresetId: presetId,
+          lastSavedAt: new Date().toISOString(),
+        });
+      },
+
+      applyCustomTheme: (overrides) => {
+        const { sections, historyPast, activePresetId } = get();
+        const updated = applyThemeToSections(sections, overrides);
+        set({
+          historyPast: [...historyPast.slice(-20), sections],
+          historyFuture: [],
+          sections: updated,
+          activePresetId: overrides.presetId ?? activePresetId,
+          lastSavedAt: new Date().toISOString(),
+        });
+      },
+
       initDefaultSectionsFromProfile: (profile) => {
         const { sections, historyPast } = get();
         const tmpl = STARTER_TEMPLATES[0];
@@ -692,7 +771,7 @@ export const useStore = create<StoreState>()(
           } as Partial<StoreState>;
         }
         const s = persistedState as Partial<StoreState>;
-        if (version < 2) {
+        if (version < 4) {
           return {
             ...s,
             sections: Array.isArray(s.sections) && s.sections.length > 0 ? s.sections : cloneSections(DEFAULT_SECTIONS),
@@ -701,13 +780,10 @@ export const useStore = create<StoreState>()(
             templateBackup: s.templateBackup ?? null,
             hasDismissedOnboarding: s.hasDismissedOnboarding ?? false,
             theme: s.theme ?? "dark",
-          };
-        }
-        if (version < 3) {
-          return {
-            ...s,
-            hasDismissedOnboarding: s.hasDismissedOnboarding ?? false,
-            theme: s.theme ?? "dark",
+            activeTemplateId: s.activeTemplateId ?? null,
+            favoriteTemplateIds: Array.isArray(s.favoriteTemplateIds) ? s.favoriteTemplateIds : [],
+            recentTemplateIds: Array.isArray(s.recentTemplateIds) ? s.recentTemplateIds : [],
+            activePresetId: s.activePresetId ?? "midnight-cyber",
           };
         }
         return s;
@@ -722,6 +798,10 @@ export const useStore = create<StoreState>()(
         hasDismissedOnboarding: state.hasDismissedOnboarding,
         savedTemplates: state.savedTemplates,
         templateBackup: state.templateBackup,
+        activeTemplateId: state.activeTemplateId,
+        favoriteTemplateIds: state.favoriteTemplateIds,
+        recentTemplateIds: state.recentTemplateIds,
+        activePresetId: state.activePresetId,
         lastSavedAt: state.lastSavedAt,
         theme: state.theme,
       }),
