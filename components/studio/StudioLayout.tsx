@@ -227,7 +227,7 @@ export function StudioLayout() {
             <button
               type="button"
               onClick={() => setShowLeftPanel((v) => !v)}
-              className="hidden md:inline-flex p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
+              className="hidden lg:inline-flex p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
               title={showLeftPanel ? "Collapse sections sidebar" : "Expand sections sidebar"}
             >
               {showLeftPanel ? (
@@ -242,7 +242,7 @@ export function StudioLayout() {
             type="text"
             value={projectTitle}
             onChange={(e) => setProjectTitle(e.target.value)}
-            className="bg-transparent font-bold text-sm text-slate-100 hover:bg-slate-800/50 px-2 py-1 rounded border border-transparent hover:border-slate-700 focus:bg-slate-900 focus:border-indigo-500 focus:outline-none transition-colors max-w-[140px] sm:max-w-[220px]"
+            className="bg-transparent font-bold text-sm text-slate-100 hover:bg-slate-800/50 px-2 py-1 rounded border border-transparent hover:border-slate-700 focus:bg-slate-900 focus:border-indigo-500 focus:outline-none transition-colors w-full min-w-0 max-w-[110px] sm:max-w-[180px]"
           />
 
           {lastSavedAt && (
@@ -253,7 +253,7 @@ export function StudioLayout() {
         </div>
 
         {/* Center: Undo / Redo & View Mode Switches */}
-        <div className="hidden sm:flex items-center gap-2">
+        <div className="hidden lg:flex items-center gap-2 shrink-0">
           <div className="flex items-center gap-0.5 bg-slate-950 p-1 rounded-lg border border-slate-800">
             <button
               type="button"
@@ -328,7 +328,7 @@ export function StudioLayout() {
         </div>
 
         {/* Right: Import, Export & Publish Actions */}
-        <div className="flex items-center gap-1.5 sm:gap-2">
+        <div className="flex items-center gap-1 sm:gap-2 shrink-0">
           <ThemeSwitcher compact />
 
           <Button
@@ -338,7 +338,7 @@ export function StudioLayout() {
             leftIcon={<Palette className="w-3.5 h-3.5 text-indigo-400" />}
             title="Customize README Theme & Presets"
           >
-            <span className="hidden lg:inline">Presets</span>
+            <span className="hidden xl:inline">Presets</span>
           </Button>
 
           {isConnected && user ? (
@@ -375,6 +375,7 @@ export function StudioLayout() {
             size="sm"
             leftIcon={<Upload className="w-3.5 h-3.5" />}
             title="Import README.md or Project JSON"
+            className="hidden sm:inline-flex"
           >
             <span className="hidden md:inline">Import</span>
           </Button>
@@ -385,8 +386,9 @@ export function StudioLayout() {
             size="sm"
             leftIcon={<FileJson className="w-3.5 h-3.5" />}
             title="Export Project JSON"
+            className="hidden md:inline-flex"
           >
-            <span className="hidden lg:inline">JSON</span>
+            <span className="hidden xl:inline">JSON</span>
           </Button>
 
           <Button
@@ -433,8 +435,8 @@ export function StudioLayout() {
       {/* FIRST-TIME ONBOARDING GUIDE */}
       <StudioOnboarding />
 
-      {/* MOBILE PANE SWITCHER (< md) */}
-      <div className="md:hidden flex items-center gap-1 px-3 py-2 border-b border-slate-800 bg-[#0b0d15] shrink-0">
+      {/* MOBILE & TABLET PANE SWITCHER (< lg) */}
+      <div className="lg:hidden flex items-center gap-1 px-3 py-2 border-b border-slate-800 bg-[#0b0d15] shrink-0">
         <button
           type="button"
           onClick={() => setMobilePane("sections")}
@@ -477,8 +479,8 @@ export function StudioLayout() {
       <div className="flex-1 flex overflow-hidden">
         {previewMode !== "preview" && showLeftPanel && (
           <aside
-            className={`w-full md:w-72 shrink-0 h-full ${
-              mobilePane === "sections" ? "block" : "hidden md:block"
+            className={`w-full lg:w-64 xl:w-72 shrink-0 h-full ${
+              mobilePane === "sections" ? "block" : "hidden lg:block"
             }`}
           >
             <SectionPanel
@@ -492,7 +494,7 @@ export function StudioLayout() {
         {previewMode !== "preview" && (
           <main
             className={`flex-1 h-full overflow-hidden flex-col min-w-0 ${
-              mobilePane === "editor" ? "flex" : "hidden md:flex"
+              mobilePane === "editor" ? "flex" : "hidden lg:flex"
             }`}
           >
             <SectionEditor />
@@ -505,8 +507,8 @@ export function StudioLayout() {
               className={`h-full overflow-hidden ${
                 previewMode === "preview"
                   ? "flex-1"
-                  : "w-full md:w-[440px] lg:w-[480px] xl:w-[540px] shrink-0"
-              } ${mobilePane === "preview" ? "block" : "hidden md:block"}`}
+                  : "w-full lg:w-[400px] xl:w-[500px] shrink-0"
+              } ${mobilePane === "preview" ? "block" : "hidden lg:block"}`}
             >
               <PreviewPanel />
             </section>

@@ -110,7 +110,7 @@ export function Navbar() {
         {/* Simplified Desktop Nav */}
         <nav
           aria-label="Primary navigation"
-          className="hidden md:flex items-center gap-1"
+          className="hidden lg:flex items-center gap-1"
         >
           {primaryLinks.map((link) => {
             const isActive =
@@ -121,7 +121,7 @@ export function Navbar() {
               <Link
                 key={link.href}
                 href={link.href}
-                className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${
+                className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm font-medium whitespace-nowrap transition-colors ${
                   isActive
                     ? "bg-slate-800/90 text-white border border-slate-700/60"
                     : "text-slate-400 hover:text-slate-200 hover:bg-slate-900/60"
@@ -140,7 +140,7 @@ export function Navbar() {
               onClick={() => setAssetsMenuOpen((o) => !o)}
               aria-expanded={assetsMenuOpen}
               aria-haspopup="menu"
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium whitespace-nowrap transition-colors ${
                 isAssetsActive || assetsMenuOpen
                   ? "bg-slate-800/90 text-white border border-slate-700/60"
                   : "text-slate-400 hover:text-slate-200 hover:bg-slate-900/60"
@@ -222,7 +222,7 @@ export function Navbar() {
           )}
 
           {!pathname.startsWith("/studio") && (
-            <Link href="/studio">
+            <Link href="/studio" className="hidden sm:inline-flex">
               <Button
                 size="sm"
                 variant="glow"
@@ -237,7 +237,7 @@ export function Navbar() {
           <button
             type="button"
             onClick={() => setMobileMenuOpen((v) => !v)}
-            className="md:hidden p-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800"
+            className="lg:hidden p-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800"
             aria-label="Toggle navigation menu"
             aria-expanded={mobileMenuOpen}
           >
@@ -250,11 +250,11 @@ export function Navbar() {
         </div>
       </div>
 
-      {/* Mobile Drawer */}
+      {/* Mobile / Tablet Drawer */}
       {mobileMenuOpen && (
         <nav
           aria-label="Mobile navigation"
-          className="md:hidden border-b border-slate-800 bg-[#090a0f] px-4 pt-2 pb-4 space-y-1.5"
+          className="lg:hidden border-b border-slate-800 bg-[#090a0f] px-4 pt-2 pb-4 space-y-1.5"
         >
           {primaryLinks.map((link) => {
             const isActive =

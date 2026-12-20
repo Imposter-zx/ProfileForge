@@ -440,11 +440,12 @@ export function generateSkillsMarkdown(s: ReadmeSection): string {
   if (s.type === "tech-stack-categorized") {
     const selectedIds = (d.selectedIds as string[]) || [];
     const style = (d.style as "badges" | "devicon" | "skillicons") || "badges";
+    const badgeStyle = (d.badgeStyle as string) || "for-the-badge";
     if (!selectedIds.length) {
       const raw = String(d.markdown || "").trim();
       return raw ? `## ${s.title}\n\n${raw}` : "";
     }
-    return buildCategorizedTechStackMarkdown(selectedIds, style);
+    return buildCategorizedTechStackMarkdown(selectedIds, style, badgeStyle);
   }
 
   const badges = (d.badges as BadgeConfig[] | undefined) ?? [];

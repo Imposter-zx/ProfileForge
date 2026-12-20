@@ -213,11 +213,21 @@ export function applyThemeToSections(
       data.style = badgeStyle;
     }
 
-    if (sec.type === "skills" && Array.isArray(data.badges)) {
+    if (
+      (sec.type === "skills" ||
+        sec.type === "languages" ||
+        sec.type === "frameworks" ||
+        sec.type === "tools") &&
+      Array.isArray(data.badges)
+    ) {
       data.badges = data.badges.map((b: Record<string, unknown>) => ({
         ...b,
         style: badgeStyle,
       }));
+    }
+
+    if (sec.type === "tech-stack-categorized") {
+      data.badgeStyle = badgeStyle;
     }
 
     if (

@@ -109,7 +109,11 @@ export const TECH_CATALOG: TechItem[] = [
 
 export type TechIconStyle = "badges" | "devicon" | "simpleicons" | "skillicons";
 
-export function buildTechIconHtml(item: TechItem, style: TechIconStyle = "badges"): string {
+export function buildTechIconHtml(
+  item: TechItem,
+  style: TechIconStyle = "badges",
+  badgeStyle: string = "for-the-badge"
+): string {
   if (style === "devicon" && item.deviconSlug) {
     const src = `https://cdn.jsdelivr.net/gh/devicons/devicon/icons/${item.deviconSlug}.svg`;
     return `<img src="${src}" alt="${item.name}" width="40" height="40" />`;
@@ -122,14 +126,16 @@ export function buildTechIconHtml(item: TechItem, style: TechIconStyle = "badges
     const src = `https://skillicons.dev/icons?i=${item.skillIconSlug}`;
     return `<img src="${src}" alt="${item.name}" height="40" />`;
   }
-  // Standard Shields.io for-the-badge
-  const url = `https://img.shields.io/badge/${encodeURIComponent(item.name)}-${item.color}?style=for-the-badge&logo=${item.logo}&logoColor=white`;
+  // Standard Shields.io badge
+  const resolvedStyle = encodeURIComponent(badgeStyle || "for-the-badge");
+  const url = `https://img.shields.io/badge/${encodeURIComponent(item.name)}-${item.color}?style=${resolvedStyle}&logo=${item.logo}&logoColor=white`;
   return `<img src="${url}" alt="${item.name}" />`;
 }
 
 export function buildCategorizedTechStackMarkdown(
   selectedIds: string[],
-  style: TechIconStyle = "badges"
+  style: TechIconStyle = "badges",
+  badgeStyle: string = "for-the-badge"
 ): string {
   const selectedSet = new Set(selectedIds);
   const blocks: string[] = [];
@@ -140,7 +146,9 @@ export function buildCategorizedTechStackMarkdown(
     );
     if (!items.length) continue;
 
-    const imgs = items.map((t) => buildTechIconHtml(t, style)).join(" ");
+    const imgs = items
+      .map((t) => buildTechIconHtml(t, style, badgeStyle))
+      .join(" ");
     blocks.push(`### ${cat.icon} ${cat.label}\n\n<p align="left">\n  ${imgs}\n</p>`);
   }
 
