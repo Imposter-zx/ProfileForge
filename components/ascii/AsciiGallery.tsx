@@ -13,6 +13,11 @@ import {
   Clock,
   ArrowUpDown,
   Check,
+  Terminal,
+  Film,
+  Trash2,
+  Plus,
+  Pencil,
 } from "lucide-react";
 import {
   ASCII_CATALOG,
@@ -28,9 +33,21 @@ import { CategoryFilter } from "./CategoryFilter";
 import { BannerCustomizer } from "./BannerCustomizer";
 import { ImageToAsciiStudio } from "./ImageToAsciiStudio";
 import { CustomAsciiEditor } from "./CustomAsciiEditor";
+import { AsciiCanvasEditor } from "./AsciiCanvasEditor";
+import { AnsiArtStudio } from "./AnsiArtStudio";
+import { GitHubBannerGenerator } from "./GitHubBannerGenerator";
+import { AsciiAnimationStudio } from "./AsciiAnimationStudio";
 import { Button } from "@/components/ui/Button";
+import { buildSafeMarkdownAsciiBlock } from "@/lib/ascii/custom-editor";
 
-type GalleryViewMode = "gallery" | "banner" | "image-to-ascii" | "custom-editor";
+type StudioToolMode =
+  | "gallery"
+  | "image-to-ascii"
+  | "ascii-editor"
+  | "ansi-studio"
+  | "banner-generator"
+  | "animation-studio";
+
 type SortOption = "default" | "name" | "canvas" | "fps";
 
 export function AsciiGallery() {
@@ -43,11 +60,15 @@ export function AsciiGallery() {
     setSelectedTagFilter,
     asciiSearchQuery,
     setAsciiSearchQuery,
+    personalCreations,
+    deletePersonalCreation,
     addSection,
     addRecentlyViewed,
   } = useStore();
 
-  const [activeTab, setActiveTab] = useState<GalleryViewMode>("gallery");
+  const [activeTab, setActiveTab] = useState<StudioToolMode>("gallery");
+  const [editorMode, setEditorMode] = useState<"canvas" | "text">("canvas");
+  const [bannerTab, setBannerTab] = useState<"visual" | "ascii-text">("visual");
   const [inspectedPiece, setInspectedPiece] = useState<AsciiPieceEntry | null>(
     null
   );
@@ -57,25 +78,21 @@ export function AsciiGallery() {
   );
   const [addedToast, setAddedToast] = useState<string | null>(null);
 
-  // Filter pieces based on search query, category, and thematic tag
   const filteredPieces = useMemo(() => {
     let list: AsciiPieceEntry[] = ASCII_CATALOG;
 
-    // Thematic tag filter
     if (selectedTagFilter === "popular") {
       list = list.filter((p) => POPULAR_PIECES.includes(p.slug));
     } else if (selectedTagFilter !== "all") {
       list = list.filter((p) => p.tags?.includes(selectedTagFilter));
     }
 
-    // Category filter
     if (selectedCategory === "favorites") {
       list = list.filter((p) => favoriteSlugs.includes(p.slug));
     } else if (selectedCategory !== "all") {
       list = list.filter((p) => p.category === selectedCategory);
     }
 
-    // Keyword search
     if (asciiSearchQuery.trim()) {
       const q = asciiSearchQuery.trim().toLowerCase();
       list = list.filter(
@@ -88,7 +105,6 @@ export function AsciiGallery() {
       );
     }
 
-    // Sort order
     if (sortBy === "name") {
       list = [...list].sort((a, b) => a.name.localeCompare(b.name));
     } else if (sortBy === "canvas") {
@@ -127,76 +143,94 @@ export function AsciiGallery() {
     setTimeout(() => setAddedToast(null), 2500);
   };
 
-  // Resolve recently viewed items
   const recentlyViewedPieces = useMemo(() => {
     return recentlyViewedSlugs
       .map((slug) => getPieceBySlug(slug))
       .filter((p): p is AsciiPieceEntry => Boolean(p));
   }, [recentlyViewedSlugs]);
 
+  const STUDIO_TABS: Array<{
+    id: StudioToolMode;
+    label: string;
+    icon: React.ReactNode;
+  }> = [
+    {
+      id: "gallery",
+      label: `Gallery (${ASCII_CATALOG.length})`,
+      icon: <Sparkles className="w-3.5 h-3.5" />,
+    },
+    {
+      id: "image-to-ascii",
+      label: "Image to ASCII",
+      icon: <ImageIcon className="w-3.5 h-3.5" />,
+    },
+    {
+      id: "ascii-editor",
+      label: "ASCII Editor",
+      icon: <Pencil className="w-3.5 h-3.5" />,
+    },
+    {
+      id: "ansi-studio",
+      label: "ANSI Art Studio",
+      icon: <Terminal className="w-3.5 h-3.5" />,
+    },
+    {
+      id: "banner-generator",
+      label: "Banner Generator",
+      icon: <Sliders className="w-3.5 h-3.5" />,
+    },
+    {
+      id: "animation-studio",
+      label: "Animation Studio",
+      icon: <Film className="w-3.5 h-3.5" />,
+    },
+  ];
+
   return (
-    <div className="space-y-8">
-      {/* Top Mode Switcher */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border-b border-slate-800 pb-4">
-        <div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
-            ASCII Engine & Art Explorer
-          </h1>
-          <p className="text-xs sm:text-sm text-slate-400 mt-1">
-            Browse {ASCII_CATALOG.length} upstream pieces from ascii.rest across 15
-            categories, generate custom banners, or compile your own images.
-          </p>
+    <div className="space-y-6">
+      {/* ASCII Studio 2.0 Header & Tool Navigation */}
+      <div className="space-y-4 border-b border-slate-800 pb-5">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+          <div>
+            <span className="text-[11px] font-mono uppercase tracking-wider text-indigo-400">
+              ASCII Studio 2.0
+            </span>
+            <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight mt-0.5">
+              ASCII Creative Workstation
+            </h1>
+            <p className="text-xs sm:text-sm text-slate-400 mt-1">
+              Convert images locally, paint character grids &amp; ANSI terminal art,
+              design GitHub banners, animate effects, and explore {ASCII_CATALOG.length}+ curated pieces.
+            </p>
+          </div>
         </div>
 
-        {/* Tab Buttons */}
-        <div className="flex items-center gap-1 bg-slate-950 p-1 rounded-xl border border-slate-800 text-xs shrink-0 overflow-x-auto max-w-full">
-          <button
-            onClick={() => setActiveTab("gallery")}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-medium whitespace-nowrap transition-colors ${
-              activeTab === "gallery"
-                ? "bg-indigo-600 text-white shadow-md"
-                : "text-slate-400 hover:text-slate-200"
-            }`}
-          >
-            <Sparkles className="w-3.5 h-3.5" />
-            <span>{ASCII_CATALOG.length}-Piece Gallery</span>
-          </button>
-
-          <button
-            onClick={() => setActiveTab("banner")}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-medium whitespace-nowrap transition-colors ${
-              activeTab === "banner"
-                ? "bg-indigo-600 text-white shadow-md"
-                : "text-slate-400 hover:text-slate-200"
-            }`}
-          >
-            <Sliders className="w-3.5 h-3.5" />
-            <span>Banner Studio</span>
-          </button>
-
-          <button
-            onClick={() => setActiveTab("image-to-ascii")}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-medium whitespace-nowrap transition-colors ${
-              activeTab === "image-to-ascii"
-                ? "bg-indigo-600 text-white shadow-md"
-                : "text-slate-400 hover:text-slate-200"
-            }`}
-          >
-            <ImageIcon className="w-3.5 h-3.5" />
-            <span>Image-to-ASCII</span>
-          </button>
-
-          <button
-            onClick={() => setActiveTab("custom-editor")}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-medium whitespace-nowrap transition-colors ${
-              activeTab === "custom-editor"
-                ? "bg-indigo-600 text-white shadow-md"
-                : "text-slate-400 hover:text-slate-200"
-            }`}
-          >
-            <FileCode2 className="w-3.5 h-3.5" />
-            <span>Custom ASCII Editor</span>
-          </button>
+        {/* Clean 6-Tool Workspace Switcher */}
+        <div
+          role="tablist"
+          aria-label="ASCII Studio tools"
+          className="flex items-center gap-1 bg-slate-950 p-1 rounded-xl border border-slate-800 text-xs overflow-x-auto"
+        >
+          {STUDIO_TABS.map((tab) => {
+            const active = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setActiveTab(tab.id)}
+                className={`flex items-center gap-1.5 px-3 py-2 rounded-lg font-medium whitespace-nowrap transition-colors ${
+                  active
+                    ? "on-accent bg-indigo-600 text-white shadow-md"
+                    : "text-slate-400 hover:text-slate-200 hover:bg-slate-900/60"
+                }`}
+              >
+                {tab.icon}
+                <span>{tab.label}</span>
+              </button>
+            );
+          })}
         </div>
       </div>
 
@@ -207,12 +241,86 @@ export function AsciiGallery() {
         </div>
       )}
 
-      {/* TAB 1: ALL PIECES GALLERY */}
+      {/* TOOL 1: ASCII GALLERY 2.0 */}
       {activeTab === "gallery" && (
         <div className="space-y-6">
+          {/* Personal Creations Collection */}
+          {personalCreations.length > 0 && (
+            <section className="space-y-3 p-4 rounded-2xl border border-indigo-500/25 bg-indigo-500/5">
+              <div className="flex items-center justify-between">
+                <h2 className="text-sm font-bold text-white">
+                  Your Personal ASCII Collection ({personalCreations.length})
+                </h2>
+                <span className="text-[11px] font-mono text-slate-400">
+                  Saved locally
+                </span>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                {personalCreations.map((item) => (
+                  <div
+                    key={item.id}
+                    className="p-3 rounded-xl border border-slate-800 bg-slate-900/80 space-y-2"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-semibold text-slate-100 truncate">
+                        {item.name}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => deletePersonalCreation(item.id)}
+                        className="p-1 text-slate-500 hover:text-red-400"
+                        title="Delete creation"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                    <pre className="ascii-terminal p-2.5 rounded-lg bg-slate-950 text-[10px] font-mono text-slate-200 max-h-24 overflow-hidden whitespace-pre">
+                      {item.art}
+                    </pre>
+                    <div className="flex items-center gap-1.5">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => {
+                          setCustomAsciiDraft(item.art);
+                          setActiveTab("ascii-editor");
+                        }}
+                        leftIcon={<FileCode2 className="w-3 h-3" />}
+                      >
+                        Edit
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => {
+                          addSection({
+                            id: `sec-personal-${Date.now()}`,
+                            type: "ascii-art",
+                            title: item.name,
+                            enabled: true,
+                            align: "center",
+                            data: {
+                              markdown: buildSafeMarkdownAsciiBlock(item.art, {
+                                title: item.name,
+                              }),
+                            },
+                          });
+                          setAddedToast(`${item.name} added to README Studio`);
+                          setTimeout(() => setAddedToast(null), 2500);
+                        }}
+                        leftIcon={<Plus className="w-3 h-3" />}
+                      >
+                        Add to README
+                      </Button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+
           {/* Controls: Search, Surprise Me & Sort */}
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-            {/* Search Input */}
             <div className="relative flex-1 max-w-md">
               <Search className="w-4 h-4 absolute left-3 top-3 text-slate-400 pointer-events-none" />
               <input
@@ -232,7 +340,6 @@ export function AsciiGallery() {
               )}
             </div>
 
-            {/* Quick Actions */}
             <div className="flex items-center gap-2">
               <Button
                 onClick={handleRandomPiece}
@@ -243,7 +350,6 @@ export function AsciiGallery() {
                 Surprise Me!
               </Button>
 
-              {/* Sort Dropdown */}
               <div className="flex items-center gap-1.5 bg-slate-900 px-2.5 py-1.5 rounded-xl border border-slate-800 text-xs">
                 <ArrowUpDown className="w-3.5 h-3.5 text-slate-400" />
                 <select
@@ -260,7 +366,6 @@ export function AsciiGallery() {
             </div>
           </div>
 
-          {/* Recently Viewed Shelf */}
           {recentlyViewedPieces.length > 0 && (
             <div className="flex items-center gap-2 overflow-x-auto py-1 text-xs text-slate-400">
               <span className="flex items-center gap-1 text-[11px] text-slate-500 font-mono shrink-0">
@@ -278,7 +383,6 @@ export function AsciiGallery() {
             </div>
           )}
 
-          {/* Category Filter Tabs */}
           <CategoryFilter
             selectedCategory={selectedCategory}
             onSelectCategory={(cat) => setSelectedCategory(cat)}
@@ -286,7 +390,6 @@ export function AsciiGallery() {
             onSelectTag={(tag) => setSelectedTagFilter(tag)}
           />
 
-          {/* Results count banner */}
           <div className="flex items-center justify-between text-xs text-slate-400 px-1">
             <span>
               Showing <strong className="text-slate-200">{filteredPieces.length}</strong> pieces
@@ -305,7 +408,6 @@ export function AsciiGallery() {
             )}
           </div>
 
-          {/* Pieces Grid */}
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
             {filteredPieces.map((piece) => (
               <AsciiPreviewCard
@@ -317,7 +419,6 @@ export function AsciiGallery() {
             ))}
           </div>
 
-          {/* Empty State */}
           {filteredPieces.length === 0 && (
             <div className="text-center py-16 bg-slate-900/40 rounded-2xl border border-slate-800 space-y-3">
               <Sparkles className="w-8 h-8 mx-auto text-slate-600" />
@@ -343,23 +444,91 @@ export function AsciiGallery() {
         </div>
       )}
 
-      {/* TAB 2: BANNER STUDIO */}
-      {activeTab === "banner" && <BannerCustomizer />}
-
-      {/* TAB 3: IMAGE-TO-ASCII STUDIO */}
+      {/* TOOL 2: IMAGE TO ASCII */}
       {activeTab === "image-to-ascii" && (
         <ImageToAsciiStudio
           onOpenInEditor={(plainText) => {
             setCustomAsciiDraft(plainText);
-            setActiveTab("custom-editor");
+            setActiveTab("ascii-editor");
           }}
         />
       )}
 
-      {/* TAB 4: CUSTOM ASCII EDITOR */}
-      {activeTab === "custom-editor" && (
-        <CustomAsciiEditor initialText={customAsciiDraft} />
+      {/* TOOL 3: ASCII EDITOR (Interactive Grid Canvas + Text Editor) */}
+      {activeTab === "ascii-editor" && (
+        <div className="space-y-4">
+          <div className="flex items-center gap-1 bg-slate-950 p-1 rounded-lg border border-slate-800 w-fit text-xs">
+            <button
+              type="button"
+              onClick={() => setEditorMode("canvas")}
+              className={`px-3 py-1 rounded-md transition-colors ${
+                editorMode === "canvas"
+                  ? "bg-slate-800 text-white font-medium"
+                  : "text-slate-400 hover:text-slate-200"
+              }`}
+            >
+              Interactive Grid Canvas
+            </button>
+            <button
+              type="button"
+              onClick={() => setEditorMode("text")}
+              className={`px-3 py-1 rounded-md transition-colors ${
+                editorMode === "text"
+                  ? "bg-slate-800 text-white font-medium"
+                  : "text-slate-400 hover:text-slate-200"
+              }`}
+            >
+              Raw Text &amp; Presets
+            </button>
+          </div>
+          {editorMode === "canvas" ? (
+            <AsciiCanvasEditor initialText={customAsciiDraft} />
+          ) : (
+            <CustomAsciiEditor initialText={customAsciiDraft} />
+          )}
+        </div>
       )}
+
+      {/* TOOL 4: ANSI ART STUDIO */}
+      {activeTab === "ansi-studio" && <AnsiArtStudio />}
+
+      {/* TOOL 5: GITHUB BANNER GENERATOR */}
+      {activeTab === "banner-generator" && (
+        <div className="space-y-4">
+          <div className="flex items-center gap-1 bg-slate-950 p-1 rounded-lg border border-slate-800 w-fit text-xs">
+            <button
+              type="button"
+              onClick={() => setBannerTab("visual")}
+              className={`px-3 py-1 rounded-md transition-colors ${
+                bannerTab === "visual"
+                  ? "bg-slate-800 text-white font-medium"
+                  : "text-slate-400 hover:text-slate-200"
+              }`}
+            >
+              Visual Banner Designer (PNG / SVG / GIF)
+            </button>
+            <button
+              type="button"
+              onClick={() => setBannerTab("ascii-text")}
+              className={`px-3 py-1 rounded-md transition-colors ${
+                bannerTab === "ascii-text"
+                  ? "bg-slate-800 text-white font-medium"
+                  : "text-slate-400 hover:text-slate-200"
+              }`}
+            >
+              ASCII Text Banner
+            </button>
+          </div>
+          {bannerTab === "visual" ? (
+            <GitHubBannerGenerator />
+          ) : (
+            <BannerCustomizer />
+          )}
+        </div>
+      )}
+
+      {/* TOOL 6: ASCII ANIMATION STUDIO */}
+      {activeTab === "animation-studio" && <AsciiAnimationStudio />}
 
       {/* ASCII Piece Inspector Modal */}
       <AsciiViewer

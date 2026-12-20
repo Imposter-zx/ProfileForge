@@ -1,6 +1,6 @@
 # ProfileForge
 
-**ProfileForge** is a visual GitHub Profile README studio with a modular design system, 14+ customizable README templates, 217+ animated/static ASCII art pieces, Shields.io badge & widget builders, live GitHub Markdown preview, and direct GitHub publishing.
+**ProfileForge** is a visual GitHub Profile README studio with a modular design system, 14+ customizable README templates, **ASCII Studio 2.0** (Image-to-ASCII, Interactive Canvas Editor, ANSI Art Studio, Banner Generator, Animation Studio, and 217+ curated ASCII pieces), Shields.io badge & widget builders, live GitHub Markdown preview, and direct GitHub publishing.
 
 Live app: https://imposter-zx.github.io/ProfileForge/
 

@@ -37,6 +37,14 @@ export interface SavedCustomTemplate {
   createdAt: string;
 }
 
+export interface PersonalAsciiCreation {
+  id: string;
+  name: string;
+  art: string;
+  category: string;
+  createdAt: string;
+}
+
 export interface StoreState {
   // --- Profile analysis ---
   username: string;
@@ -77,6 +85,7 @@ export interface StoreState {
   asciiSearchQuery: string;
   selectedCategory: AsciiCategory | "all" | "favorites";
   selectedTagFilter: string;
+  personalCreations: PersonalAsciiCreation[];
 
   // --- Actions ---
   setUsername: (username: string) => void;
@@ -136,6 +145,8 @@ export interface StoreState {
   setAsciiSearchQuery: (query: string) => void;
   setSelectedCategory: (category: AsciiCategory | "all" | "favorites") => void;
   setSelectedTagFilter: (tag: string) => void;
+  savePersonalCreation: (name: string, art: string, category?: string) => PersonalAsciiCreation;
+  deletePersonalCreation: (id: string) => void;
 }
 
 export const DEFAULT_SECTIONS: ReadmeSection[] = [
@@ -341,6 +352,7 @@ export const useStore = create<StoreState>()(
       asciiSearchQuery: "",
       selectedCategory: "all",
       selectedTagFilter: "all",
+      personalCreations: [],
 
       // Actions
       setUsername: (username) => set({ username }),
@@ -758,6 +770,22 @@ export const useStore = create<StoreState>()(
       setAsciiSearchQuery: (asciiSearchQuery) => set({ asciiSearchQuery }),
       setSelectedCategory: (selectedCategory) => set({ selectedCategory }),
       setSelectedTagFilter: (selectedTagFilter) => set({ selectedTagFilter }),
+      savePersonalCreation: (name, art, category = "custom") => {
+        const { personalCreations } = get();
+        const item: PersonalAsciiCreation = {
+          id: `ascii-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          name: name.trim() || "Untitled ASCII",
+          art: art.slice(0, 24000), // Guard against oversized localStorage payloads
+          category,
+          createdAt: new Date().toISOString(),
+        };
+        set({ personalCreations: [item, ...personalCreations].slice(0, 40) });
+        return item;
+      },
+      deletePersonalCreation: (id) => {
+        const { personalCreations } = get();
+        set({ personalCreations: personalCreations.filter((c) => c.id !== id) });
+      },
     }),
     {
       name: STORAGE_KEY,
@@ -802,6 +830,7 @@ export const useStore = create<StoreState>()(
         favoriteTemplateIds: state.favoriteTemplateIds,
         recentTemplateIds: state.recentTemplateIds,
         activePresetId: state.activePresetId,
+        personalCreations: state.personalCreations,
         lastSavedAt: state.lastSavedAt,
         theme: state.theme,
       }),

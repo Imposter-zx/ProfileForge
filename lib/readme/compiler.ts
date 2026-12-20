@@ -650,6 +650,10 @@ export function generateAsciiMarkdown(s: ReadmeSection): string {
     return `\`\`\`text\n${cleanAscii.replace(/\n+$/, "")}\n\`\`\``;
   }
 
+  if (typeof d.markdown === "string" && d.markdown.trim()) {
+    return d.markdown.trim();
+  }
+
   if (s.type === "ascii-banner") {
     const bannerOpts = d.banner as BannerOptions | undefined;
     if (!bannerOpts?.text?.trim()) return "";
