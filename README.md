@@ -54,6 +54,26 @@ Live app: https://imposter-zx.github.io/ProfileForge/
 
 ---
 
+## Phase 6 — GitHub Integration & Decoupled Backend Architecture
+
+Because GitHub Pages hosts a static export (`output: "export"`), privileged OAuth token exchange and GitHub publishing operations run on the Next.js API backend (`app/api/**`), which can be deployed separately (e.g., Vercel, Railway, Render, or Node server) and connected via `NEXT_PUBLIC_API_BASE_URL`.
+
+### Environment Variables (`.env.example`)
+- **Frontend (GitHub Pages / Static):**
+  - `NEXT_PUBLIC_API_BASE_URL`: Base URL of your deployed backend service (leave empty for local full-stack `next dev` / `next start`).
+- **Backend (Server-Only — never expose to browser):**
+  - `SESSION_SECRET`: 32+ character secret for AES-256-GCM cookie encryption & HMAC OAuth state signing (required in production).
+  - `GITHUB_CLIENT_ID` & `GITHUB_CLIENT_SECRET`: GitHub OAuth App or GitHub App credentials.
+  - `GITHUB_CALLBACK_URL`: Full callback URL (e.g. `https://api.example.com/api/auth/github/callback`).
+  - `FRONTEND_ORIGIN`: Allowed frontend origin for post-OAuth redirects (e.g. `https://imposter-zx.github.io/ProfileForge`).
+  - `GITHUB_READ_TOKEN` *(optional)*: Server-only read token for higher GraphQL/REST rate limits on public profile scans.
+
+### Key Endpoints & Modules
+- **GitHub Hub (`/github`):** Profile Scanner (`ProfileScannerDashboard` + `lib/github/profile-insights.ts`), Repository Insights (`RepositoryInsightsPanel` + `/api/github/repos`), and Account Connection (`GitHubConnectCard`).
+- **Safe Publishing (`PublishModal` + `ReadmeDiffPreview`):** Supports `{username}/{username}` and other owned repositories with repository permission checks, line-by-line `README.md` diff preview, explicit confirmation, Direct Commit, Pull Request, and ZIP export modes.
+
+---
+
 ## Development & Testing
 
 ```bash

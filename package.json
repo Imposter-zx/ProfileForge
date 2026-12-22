@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "tsx --test tests/crypto.test.ts tests/session.test.ts tests/auth.test.ts tests/publisher.test.ts tests/readme.test.ts tests/ascii.test.ts"
+    "test": "tsx --test tests/crypto.test.ts tests/session.test.ts tests/auth.test.ts tests/publisher.test.ts tests/readme.test.ts tests/ascii.test.ts tests/github-phase6.test.ts"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",

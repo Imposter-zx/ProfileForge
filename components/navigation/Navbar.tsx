@@ -79,6 +79,12 @@ export function Navbar() {
       description: "Capsule headers, GIF library, tech icons & widgets",
       icon: <Palette className="w-4 h-4 text-purple-400" />,
     },
+    {
+      href: "/github",
+      label: "GitHub Hub & Insights",
+      description: "Profile scanner, repo analytics & account connection",
+      icon: <GitHubIcon className="w-4 h-4 text-emerald-400" />,
+    },
   ];
 
   const isAssetsActive =

@@ -1,6 +1,7 @@
 // app/api/github/publish/route.ts
 import { NextResponse } from "next/server";
 import { getSessionFromServer } from "@/lib/github/session";
+import { checkRateLimit, getClientIp } from "@/lib/github/rate-limit";
 import {
   publishDirectCommit,
   publishViaPullRequest,
@@ -10,6 +11,15 @@ import {
 } from "@/lib/github/publisher";
 
 export async function POST(request: Request) {
+  const ip = getClientIp(request);
+  const rl = checkRateLimit(`gh-publish:${ip}`, 15, 60 * 1000);
+  if (!rl.allowed) {
+    return NextResponse.json(
+      { error: "Too many publish requests. Please wait a minute before retrying." },
+      { status: 429 }
+    );
+  }
+
   const session = await getSessionFromServer();
 
   if (!session) {
@@ -35,11 +45,48 @@ export async function POST(request: Request) {
     const currentSha = body.currentSha ? String(body.currentSha).trim() : undefined;
     const assets = Array.isArray(body.assets) ? body.assets : [];
 
+    if (!/^[a-zA-Z0-9._-]+$/.test(owner) || !/^[a-zA-Z0-9._-]+$/.test(repo)) {
+      return NextResponse.json(
+        { error: "Invalid destination repository owner or name." },
+        { status: 400 }
+      );
+    }
+
     if (!markdown) {
       return NextResponse.json(
         { error: "Markdown content cannot be empty." },
         { status: 400 }
       );
+    }
+
+    // Validate repository ownership / push permission before publishing
+    const repoCheck = await fetch(
+      `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`,
+      {
+        headers: {
+          Accept: "application/vnd.github+json",
+          "X-GitHub-Api-Version": "2022-11-28",
+          Authorization: `Bearer ${session.accessToken}`,
+          "User-Agent": "Profile-Forge-Studio/1.0",
+        },
+      }
+    );
+    if (repoCheck.status === 404) {
+      return NextResponse.json(
+        { error: `Repository ${owner}/${repo} was not found or is inaccessible.` },
+        { status: 404 }
+      );
+    }
+    if (repoCheck.ok) {
+      const repoData = (await repoCheck.json()) as {
+        permissions?: { push?: boolean };
+      };
+      if (repoData.permissions && repoData.permissions.push === false) {
+        return NextResponse.json(
+          { error: `You do not have write permission to ${owner}/${repo}.` },
+          { status: 403 }
+        );
+      }
     }
 
     const publishOptions: PublishOptions = {

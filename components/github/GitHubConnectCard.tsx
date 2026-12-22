@@ -19,6 +19,10 @@ import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
 import { useGitHubAuth } from "@/hooks/useGitHubAuth";
+import {
+  buildApiUrl,
+  isStaticBackendUnconfigured,
+} from "@/lib/github/api-client";
 
 export function GitHubConnectCard() {
   const {
@@ -76,12 +80,21 @@ export function GitHubConnectCard() {
             </div>
           </div>
 
-          <a href="/api/auth/github/login" className="w-full sm:w-auto shrink-0">
+          <a href={buildApiUrl("/api/auth/github/login")} className="w-full sm:w-auto shrink-0">
             <Button variant="glow" size="md" leftIcon={<GitHubIcon className="w-4 h-4" />}>
               Connect with GitHub
             </Button>
           </a>
         </div>
+
+        {isStaticBackendUnconfigured() && (
+          <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs text-amber-300 flex items-start gap-2">
+            <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+            <span>
+              Running on static GitHub Pages without <code>NEXT_PUBLIC_API_BASE_URL</code> configured. Deploy the OAuth backend service and set <code>NEXT_PUBLIC_API_BASE_URL</code> to enable live GitHub sign-in &amp; publishing.
+            </span>
+          </div>
+        )}
 
         <div className="pt-3 border-t border-slate-800/80 flex flex-wrap items-center gap-4 text-[11px] text-slate-400">
           <span className="flex items-center gap-1.5 text-slate-400">

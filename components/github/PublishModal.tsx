@@ -23,9 +23,11 @@ import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Badge } from "@/components/ui/Badge";
 import { useGitHubAuth } from "@/hooks/useGitHubAuth";
+import { apiFetch } from "@/lib/github/api-client";
 import { useStore } from "@/lib/store";
 import { compileReadmeMarkdown } from "@/lib/readme/compiler";
 import { generateWidgetActionsFallbackWorkflow } from "@/lib/badges/builder";
+import { ReadmeDiffPreview } from "./ReadmeDiffPreview";
 import type { PublishResult } from "@/lib/github/publisher";
 
 export interface PublishModalProps {
@@ -61,6 +63,8 @@ export function PublishModal({ isOpen, onClose }: PublishModalProps) {
   const [prTitle, setPrTitle] = useState("Update Profile README (via Profile Forge)");
   const [branch, setBranch] = useState("main");
   const [uploadAssets, setUploadAssets] = useState(true);
+  const [destinationMode, setDestinationMode] = useState<"profile" | "custom">("profile");
+  const [customRepoName, setCustomRepoName] = useState("");
 
   // Publishing Execution State
   const [isPublishing, setIsPublishing] = useState(false);
@@ -147,7 +151,10 @@ export function PublishModal({ isOpen, onClose }: PublishModalProps) {
       // Step 2: Check target repo
       updateStepStatus("inspect", "running");
       const targetOwner = user.login;
-      const targetRepo = user.login;
+      const targetRepo =
+        destinationMode === "custom" && customRepoName.trim()
+          ? customRepoName.trim()
+          : user.login;
       updateStepStatus("inspect", "done", `Target: ${targetOwner}/${targetRepo} (${effectiveBranch})`);
 
       // Step 3: Prepare markdown
@@ -163,7 +170,7 @@ export function PublishModal({ isOpen, onClose }: PublishModalProps) {
       // Step 5: Execute Commit or PR
       updateStepStatus("commit", "running", mode === "commit" ? "Committing..." : "Creating PR...");
 
-      const res = await fetch("/api/github/publish", {
+      const res = await apiFetch("/api/github/publish", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -174,7 +181,7 @@ export function PublishModal({ isOpen, onClose }: PublishModalProps) {
           markdown: markdownToPublish,
           commitMessage,
           prTitle,
-          currentSha: profileRepo.readme?.sha,
+          currentSha: destinationMode === "profile" ? profileRepo.readme?.sha : undefined,
           assets: [],
         }),
       });
@@ -466,7 +473,58 @@ export function PublishModal({ isOpen, onClose }: PublishModalProps) {
               </div>
             </div>
 
-            {/* 3. Inputs for Commit / PR */}
+            {/* 3. Destination Repository Selector */}
+            {mode !== "download" && (
+              <div className="space-y-2 p-3 rounded-xl border border-slate-800 bg-slate-950/60">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs font-semibold text-slate-200">
+                    Destination Repository
+                  </span>
+                  <div className="flex items-center gap-1 text-[11px]">
+                    <button
+                      type="button"
+                      onClick={() => setDestinationMode("profile")}
+                      className={`px-2.5 py-1 rounded-md border transition-colors ${
+                        destinationMode === "profile"
+                          ? "on-accent bg-indigo-600 text-white border-indigo-500"
+                          : "border-slate-800 text-slate-400 hover:text-white"
+                      }`}
+                    >
+                      Profile ({user.login}/{user.login})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setDestinationMode("custom")}
+                      className={`px-2.5 py-1 rounded-md border transition-colors ${
+                        destinationMode === "custom"
+                          ? "on-accent bg-indigo-600 text-white border-indigo-500"
+                          : "border-slate-800 text-slate-400 hover:text-white"
+                      }`}
+                    >
+                      Other Owned Repo
+                    </button>
+                  </div>
+                </div>
+                {destinationMode === "custom" && (
+                  <Input
+                    label="Repository Name (owned by you)"
+                    placeholder="e.g. my-project"
+                    value={customRepoName}
+                    onChange={(e) => setCustomRepoName(e.target.value)}
+                  />
+                )}
+              </div>
+            )}
+
+            {/* 4. Diff Preview (Current Remote vs Proposed Generated README) */}
+            {mode !== "download" && destinationMode === "profile" && profileRepo?.readme?.exists && (
+              <ReadmeDiffPreview
+                currentContent={profileRepo.readme.content || ""}
+                proposedContent={compiledMarkdown}
+              />
+            )}
+
+            {/* 5. Inputs for Commit / PR */}
             {mode !== "download" && (
               <div className="space-y-3 p-4 rounded-xl border border-slate-800 bg-slate-950/60">
                 <Input

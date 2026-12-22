@@ -4,6 +4,7 @@
 import { useState, useEffect, useCallback } from "react";
 import type { GitHubUser } from "@/lib/github/session";
 import type { ProfileRepoInfo } from "@/lib/github/publisher";
+import { apiFetch } from "@/lib/github/api-client";
 import { useStore } from "@/lib/store";
 
 export interface GitHubAuthState {
@@ -35,7 +36,7 @@ export function useGitHubAuth(): GitHubAuthState {
     setIsLoading(true);
     setError(null);
     try {
-      const res = await fetch("/api/auth/github/status");
+      const res = await apiFetch("/api/auth/github/status");
       if (res.ok) {
         const data = await res.json();
         setIsConnected(Boolean(data.connected));
@@ -61,7 +62,7 @@ export function useGitHubAuth(): GitHubAuthState {
     if (!isConnected && !user) return;
     setIsLoadingRepo(true);
     try {
-      const res = await fetch("/api/github/profile-repo");
+      const res = await apiFetch("/api/github/profile-repo");
       if (res.ok) {
         const data = await res.json();
         setProfileRepo(data);
@@ -86,7 +87,7 @@ export function useGitHubAuth(): GitHubAuthState {
   const createProfileRepo = useCallback(async (isPrivate = false): Promise<boolean> => {
     setIsLoadingRepo(true);
     try {
-      const res = await fetch("/api/github/profile-repo", {
+      const res = await apiFetch("/api/github/profile-repo", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ isPrivate }),
@@ -111,7 +112,7 @@ export function useGitHubAuth(): GitHubAuthState {
   const disconnect = useCallback(async () => {
     setIsLoading(true);
     try {
-      await fetch("/api/auth/github/logout", { method: "POST" });
+      await apiFetch("/api/auth/github/logout", { method: "POST" });
       setIsConnected(false);
       setUser(null);
       setProfileRepo(null);

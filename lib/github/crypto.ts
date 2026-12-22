@@ -4,14 +4,30 @@ import crypto from "crypto";
 const ALGORITHM = "aes-256-gcm";
 const IV_LENGTH = 16;
 const TAG_LENGTH = 16;
-const DEFAULT_SECRET_FALLBACK = "profile-forge-default-session-secret-change-in-production-min32chars";
+const DEV_ONLY_FALLBACK = "profile-forge-dev-only-secret-never-use-in-production-min32";
+
+/**
+ * Resolves the encryption/signing secret safely.
+ * Fails explicitly in production when no secret is configured.
+ */
+function resolveSecret(secret?: string): string {
+  const resolved =
+    secret || process.env.SESSION_SECRET || process.env.GITHUB_CLIENT_SECRET;
+  if (resolved && resolved.length >= 16) return resolved;
+
+  if (process.env.NODE_ENV === "production" && !secret) {
+    throw new Error(
+      "SESSION_SECRET environment variable must be set (minimum 16 characters) in production."
+    );
+  }
+  return DEV_ONLY_FALLBACK;
+}
 
 /**
  * Derives a consistent 32-byte encryption key from the provided secret
  */
 function getDerivedKey(secret?: string): Buffer {
-  const secretKey = secret || process.env.SESSION_SECRET || process.env.GITHUB_CLIENT_SECRET || DEFAULT_SECRET_FALLBACK;
-  return crypto.createHash("sha256").update(secretKey).digest();
+  return crypto.createHash("sha256").update(resolveSecret(secret)).digest();
 }
 
 /**
@@ -66,7 +82,7 @@ export function generateOAuthState(secret?: string): string {
   const nonce = crypto.randomBytes(16).toString("hex");
   const timestamp = Date.now().toString();
   const payload = `${nonce}:${timestamp}`;
-  const key = secret || process.env.SESSION_SECRET || DEFAULT_SECRET_FALLBACK;
+  const key = resolveSecret(secret);
 
   const hmac = crypto.createHmac("sha256", key).update(payload).digest("hex");
   return `${Buffer.from(payload).toString("base64url")}.${hmac}`;
@@ -93,7 +109,7 @@ export function validateOAuthState(state: string, maxAgeMs = 10 * 60 * 1000, sec
       return false;
     }
 
-    const key = secret || process.env.SESSION_SECRET || DEFAULT_SECRET_FALLBACK;
+    const key = resolveSecret(secret);
     const expectedHmac = crypto.createHmac("sha256", key).update(payload).digest("hex");
 
     return crypto.timingSafeEqual(Buffer.from(hmac), Buffer.from(expectedHmac));

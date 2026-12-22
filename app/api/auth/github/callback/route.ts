@@ -26,14 +26,17 @@ export async function GET(request: Request) {
   const [savedState, savedRedirect] = csrfCookie.split("|");
   const targetRedirect = savedRedirect ? decodeURIComponent(savedRedirect) : "/studio";
 
-  // Base URL for redirection
+  // Base URL for redirection (respect explicit FRONTEND_ORIGIN for decoupled deployments)
   const host = request.headers.get("x-forwarded-host") || request.headers.get("host") || "localhost:3000";
   const protocol = request.headers.get("x-forwarded-proto") || (host.includes("localhost") ? "http" : "https");
-  const baseUrl = `${protocol}://${host}`;
+  const baseUrl = (process.env.FRONTEND_ORIGIN || `${protocol}://${host}`).replace(/\/+$/, "");
+  const safeRedirect = targetRedirect.startsWith("/") && !targetRedirect.startsWith("//")
+    ? targetRedirect
+    : "/studio";
 
   // Handle user cancellation or GitHub errors
   if (error) {
-    const errorUrl = new URL(`${baseUrl}${targetRedirect}`);
+    const errorUrl = new URL(`${baseUrl}${safeRedirect}`);
     errorUrl.searchParams.set("github_error", errorDescription || error);
     const res = NextResponse.redirect(errorUrl.toString());
     res.cookies.delete(CSRF_COOKIE_NAME);
@@ -42,7 +45,7 @@ export async function GET(request: Request) {
 
   // Validate presence of code and state
   if (!code || !state) {
-    const errorUrl = new URL(`${baseUrl}${targetRedirect}`);
+    const errorUrl = new URL(`${baseUrl}${safeRedirect}`);
     errorUrl.searchParams.set("github_error", "Missing OAuth authorization code or state.");
     const res = NextResponse.redirect(errorUrl.toString());
     res.cookies.delete(CSRF_COOKIE_NAME);
@@ -52,7 +55,7 @@ export async function GET(request: Request) {
   // Validate CSRF state
   const isStateValid = validateOAuthState(state) && savedState === state;
   if (!isStateValid) {
-    const errorUrl = new URL(`${baseUrl}${targetRedirect}`);
+    const errorUrl = new URL(`${baseUrl}${safeRedirect}`);
     errorUrl.searchParams.set("github_error", "Invalid or expired OAuth state parameter (CSRF protection).");
     const res = NextResponse.redirect(errorUrl.toString());
     res.cookies.delete(CSRF_COOKIE_NAME);
@@ -61,7 +64,8 @@ export async function GET(request: Request) {
 
   try {
     const config = getGitHubAuthConfig();
-    const callbackUrl = `${baseUrl}/api/auth/github/callback`;
+    const callbackUrl =
+      process.env.GITHUB_CALLBACK_URL || `${protocol}://${host}/api/auth/github/callback`;
 
     // Exchange code for access token
     const tokenData = await exchangeOAuthCode({
@@ -79,7 +83,7 @@ export async function GET(request: Request) {
     const sessionEncrypted = serializeSession(session);
 
     // Set cookie and redirect to studio with success flag
-    const redirectUrl = new URL(`${baseUrl}${targetRedirect}`);
+    const redirectUrl = new URL(`${baseUrl}${safeRedirect}`);
     redirectUrl.searchParams.set("github", "connected");
     redirectUrl.searchParams.set("username", user.login);
 
@@ -99,7 +103,7 @@ export async function GET(request: Request) {
     return response;
   } catch (err) {
     const errorMsg = err instanceof Error ? err.message : "Authentication failed";
-    const errorUrl = new URL(`${baseUrl}${targetRedirect}`);
+    const errorUrl = new URL(`${baseUrl}${safeRedirect}`);
     errorUrl.searchParams.set("github_error", errorMsg);
     const res = NextResponse.redirect(errorUrl.toString());
     res.cookies.delete(CSRF_COOKIE_NAME);
