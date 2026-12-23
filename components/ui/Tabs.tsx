@@ -37,7 +37,7 @@ export function Tabs<T extends string = string>({
       <div
         role="tablist"
         aria-label={ariaLabel}
-        className={`flex items-center gap-1 border-b border-slate-800 ${className}`}
+        className={`flex items-center gap-1 border-b border-slate-800 max-w-full overflow-x-auto ${className}`}
       >
         {options.map((opt) => {
           const active = opt.id === value;
@@ -114,7 +114,7 @@ export function Tabs<T extends string = string>({
     <div
       role="tablist"
       aria-label={ariaLabel}
-      className={`inline-flex items-center gap-0.5 bg-slate-950 p-1 rounded-lg border border-slate-800 ${className}`}
+      className={`inline-flex items-center gap-0.5 bg-slate-950 p-1 rounded-lg border border-slate-800 max-w-full overflow-x-auto ${className}`}
     >
       {options.map((opt) => {
         const active = opt.id === value;
