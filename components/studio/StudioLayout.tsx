@@ -24,6 +24,10 @@ import {
   Sliders,
   Eye,
   Palette,
+  History,
+  Save,
+  FolderKanban,
+  Archive,
 } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { SectionPanel } from "./SectionPanel";
@@ -35,6 +39,7 @@ import { Modal } from "@/components/ui/Modal";
 import { PublishModal } from "@/components/github/PublishModal";
 import { ThemeSwitcher } from "@/components/theme/ThemeSwitcher";
 import { TemplatePresetBar } from "@/components/templates/TemplatePresetBar";
+import { ProjectHistoryModal } from "@/components/projects/ProjectHistoryModal";
 import { useGitHubAuth } from "@/hooks/useGitHubAuth";
 import { compileReadmeMarkdown } from "@/lib/readme/compiler";
 import { exportProjectJson } from "@/lib/readme/importer";
@@ -42,6 +47,7 @@ import { generateWidgetActionsFallbackWorkflow } from "@/lib/badges/builder";
 
 export function StudioLayout() {
   const {
+    projectId,
     projectTitle,
     setProjectTitle,
     sections,
@@ -54,6 +60,12 @@ export function StudioLayout() {
     historyFuture,
     lastSavedAt,
     markSaved,
+    saveActiveProject,
+    saveStatus,
+    setSaveStatus,
+    isDirty,
+    projects,
+    restoreProject,
     importMarkdown,
     importProject,
     resetWorkspace,
@@ -66,6 +78,7 @@ export function StudioLayout() {
   const [isPublishModalOpen, setIsPublishModalOpen] = useState(false);
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
   const [isPresetsModalOpen, setIsPresetsModalOpen] = useState(false);
+  const [isHistoryModalOpen, setIsHistoryModalOpen] = useState(false);
   const [importText, setImportText] = useState("");
   const [importError, setImportError] = useState<string | null>(null);
   const [isZipping, setIsZipping] = useState(false);
@@ -80,6 +93,8 @@ export function StudioLayout() {
 
   const canUndo = historyPast.length > 0;
   const canRedo = historyFuture.length > 0;
+  const activeProject = projects.find((p) => p.id === projectId);
+  const isArchivedProject = activeProject?.status === "archived";
 
   const showToast = (text: string, canUndo = false) => {
     setToastMessage({ text, canUndo });
@@ -87,6 +102,32 @@ export function StudioLayout() {
       setToastMessage((prev) => (prev?.text === text ? null : prev));
     }, 3500);
   };
+
+  // Debounced autosave (prevents stale overwrites via expectedProjectId)
+  useEffect(() => {
+    if (!isDirty || isArchivedProject) return;
+    const targetProjectId = projectId;
+    const timer = setTimeout(() => {
+      setSaveStatus("saving");
+      saveActiveProject({
+        createCheckpoint: false,
+        expectedProjectId: targetProjectId,
+      });
+    }, 800);
+    return () => clearTimeout(timer);
+  }, [isDirty, isArchivedProject, projectId, sections, projectTitle, saveActiveProject, setSaveStatus]);
+
+  // Warn before unloading tab with unsaved changes
+  useEffect(() => {
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      if (isDirty) {
+        e.preventDefault();
+        e.returnValue = "";
+      }
+    };
+    window.addEventListener("beforeunload", onBeforeUnload);
+    return () => window.removeEventListener("beforeunload", onBeforeUnload);
+  }, [isDirty]);
 
   // Global keyboard shortcuts (Ctrl+Z, Ctrl+Shift+Z / Ctrl+Y, Ctrl+S, Escape)
   useEffect(() => {
@@ -102,13 +143,15 @@ export function StudioLayout() {
       if (e.key === "Escape") {
         setIsImportModalOpen(false);
         setIsPublishModalOpen(false);
+        setIsPresetsModalOpen(false);
+        setIsHistoryModalOpen(false);
         return;
       }
 
       if (mod && e.key.toLowerCase() === "s") {
         e.preventDefault();
-        markSaved();
-        showToast("Workspace saved locally");
+        saveActiveProject({ createCheckpoint: true, checkpointLabel: "Manual Save (Ctrl+S)" });
+        showToast("Saved & checkpoint created");
         return;
       }
 
@@ -128,7 +171,7 @@ export function StudioLayout() {
 
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [undo, redo, markSaved]);
+  }, [undo, redo, markSaved, saveActiveProject]);
 
   const handleExportZip = async () => {
     setIsZipping(true);
@@ -238,18 +281,42 @@ export function StudioLayout() {
             </button>
           )}
 
+          <Link
+            href="/projects"
+            className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
+            title="All Projects Dashboard"
+          >
+            <FolderKanban className="w-4 h-4" />
+          </Link>
+
           <input
             type="text"
             value={projectTitle}
+            disabled={isArchivedProject}
             onChange={(e) => setProjectTitle(e.target.value)}
-            className="bg-transparent font-bold text-sm text-slate-100 hover:bg-slate-800/50 px-2 py-1 rounded border border-transparent hover:border-slate-700 focus:bg-slate-900 focus:border-indigo-500 focus:outline-none transition-colors w-full min-w-0 max-w-[110px] sm:max-w-[180px]"
+            className="bg-transparent font-bold text-sm text-slate-100 hover:bg-slate-800/50 px-2 py-1 rounded border border-transparent hover:border-slate-700 focus:bg-slate-900 focus:border-indigo-500 focus:outline-none transition-colors w-full min-w-0 max-w-[110px] sm:max-w-[180px] disabled:opacity-60"
           />
 
-          {lastSavedAt && (
-            <span className="hidden xl:inline-block text-[10px] font-mono text-emerald-400/80 bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 rounded-full">
-              Saved
-            </span>
-          )}
+          <span
+            className={`hidden xl:inline-block text-[10px] font-mono px-2 py-0.5 rounded-full border ${
+              saveStatus === "error"
+                ? "text-red-400 bg-red-500/10 border-red-500/20"
+                : saveStatus === "saving"
+                  ? "text-indigo-300 bg-indigo-500/10 border-indigo-500/20"
+                  : saveStatus === "unsaved" || isDirty
+                    ? "text-amber-300 bg-amber-500/10 border-amber-500/20"
+                    : "text-emerald-400/80 bg-emerald-500/10 border-emerald-500/20"
+            }`}
+            title={lastSavedAt ? `Last saved: ${new Date(lastSavedAt).toLocaleString()}` : undefined}
+          >
+            {saveStatus === "error"
+              ? "Save failed"
+              : saveStatus === "saving"
+                ? "Saving..."
+                : saveStatus === "unsaved" || isDirty
+                  ? "Unsaved"
+                  : "Saved"}
+          </span>
         </div>
 
         {/* Center: Undo / Redo & View Mode Switches */}
@@ -330,6 +397,30 @@ export function StudioLayout() {
         {/* Right: Import, Export & Publish Actions */}
         <div className="flex items-center gap-1 sm:gap-2 shrink-0">
           <ThemeSwitcher compact />
+
+          <Button
+            onClick={() => {
+              saveActiveProject({ createCheckpoint: true, checkpointLabel: "Manual Save" });
+              showToast("Saved & checkpoint created");
+            }}
+            variant="outline"
+            size="sm"
+            leftIcon={<Save className="w-3.5 h-3.5 text-emerald-400" />}
+            title="Save & Create Version Checkpoint (Ctrl+S)"
+            className="hidden sm:inline-flex"
+          >
+            <span className="hidden xl:inline">Save</span>
+          </Button>
+
+          <Button
+            onClick={() => setIsHistoryModalOpen(true)}
+            variant="outline"
+            size="sm"
+            leftIcon={<History className="w-3.5 h-3.5 text-indigo-400" />}
+            title="Project Version History"
+          >
+            <span className="hidden xl:inline">History</span>
+          </Button>
 
           <Button
             onClick={() => setIsPresetsModalOpen(true)}
@@ -431,6 +522,28 @@ export function StudioLayout() {
           )}
         </div>
       </header>
+
+      {/* ARCHIVED PROJECT PROTECTION BANNER */}
+      {isArchivedProject && (
+        <div className="px-4 py-2 border-b border-amber-500/30 bg-amber-500/10 flex flex-wrap items-center justify-between gap-2 text-xs text-amber-300 shrink-0">
+          <div className="flex items-center gap-2">
+            <Archive className="w-4 h-4 text-amber-400 shrink-0" />
+            <span>
+              This project is <strong>Archived</strong>. Restore it to enable autosave and editing.
+            </span>
+          </div>
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={() => {
+              restoreProject(projectId);
+              showToast("Project restored to Active");
+            }}
+          >
+            Restore Project
+          </Button>
+        </div>
+      )}
 
       {/* FIRST-TIME ONBOARDING GUIDE */}
       <StudioOnboarding />
@@ -618,6 +731,13 @@ export function StudioLayout() {
           }}
         />
       </Modal>
+
+      {/* PROJECT VERSION HISTORY MODAL */}
+      <ProjectHistoryModal
+        isOpen={isHistoryModalOpen}
+        onClose={() => setIsHistoryModalOpen(false)}
+        onRestored={(label) => showToast(`Restored "${label}" (recovery checkpoint saved)`, true)}
+      />
     </div>
   );
 }

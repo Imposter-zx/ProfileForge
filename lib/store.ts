@@ -11,11 +11,25 @@ import {
   type TemplateThemeConfig,
 } from "./readme/template-presets";
 import { importMarkdownToSections, importProjectJson } from "./readme/importer";
+import {
+  MAX_VERSIONS_PER_PROJECT,
+  cloneProjectSections,
+  generateProjectId,
+  normalizeProjectTags,
+  parseAndMigrateProjectImport,
+  sanitizeProjectName,
+  serializeProjectBundle,
+  type ProfileProject,
+  type ProjectStatus,
+  type ProjectType,
+  type ProjectVersion,
+} from "./projects/model";
 
 export const STORAGE_KEY = "profile-forge-storage";
-export const STORAGE_SCHEMA_VERSION = 4;
+export const STORAGE_SCHEMA_VERSION = 5;
 
 export type AppTheme = "dark" | "light";
+export type SaveStatus = "saved" | "saving" | "unsaved" | "error";
 
 export interface ProjectSnapshot {
   sections: ReadmeSection[];
@@ -60,6 +74,13 @@ export interface StoreState {
   collapsedSectionIds: string[];
   lastSavedAt: string | null;
   storageRecovered: boolean;
+
+  // --- Phase 7: Projects & Version History ---
+  projects: ProfileProject[];
+  projectVersions: Record<string, ProjectVersion[]>;
+  saveStatus: SaveStatus;
+  saveError: string | null;
+  isDirty: boolean;
 
   // --- History (Undo / Redo) ---
   historyPast: ReadmeSection[][];
@@ -147,6 +168,43 @@ export interface StoreState {
   setSelectedTagFilter: (tag: string) => void;
   savePersonalCreation: (name: string, art: string, category?: string) => PersonalAsciiCreation;
   deletePersonalCreation: (id: string) => void;
+
+  // --- Phase 7: Project Management Actions ---
+  createProject: (input: {
+    name: string;
+    description?: string;
+    projectType?: ProjectType;
+    templateId?: string | null;
+    tags?: string[];
+    status?: ProjectStatus;
+    sourceProjectId?: string;
+  }) => ProfileProject;
+  openProject: (id: string) => boolean;
+  renameProject: (id: string, name: string) => void;
+  updateProjectMeta: (
+    id: string,
+    updates: Partial<
+      Pick<ProfileProject, "name" | "description" | "projectType" | "tags" | "status">
+    >
+  ) => void;
+  duplicateProject: (id: string) => ProfileProject | null;
+  toggleProjectFavorite: (id: string) => void;
+  archiveProject: (id: string) => void;
+  restoreProject: (id: string) => void;
+  deleteProject: (id: string) => boolean;
+  saveActiveProject: (options?: {
+    createCheckpoint?: boolean;
+    checkpointLabel?: string;
+    expectedProjectId?: string;
+  }) => boolean;
+  setSaveStatus: (status: SaveStatus, error?: string | null) => void;
+  createVersionCheckpoint: (label?: string, summary?: string) => ProjectVersion | null;
+  restoreVersion: (versionId: string) => boolean;
+  exportProjectBundle: (id?: string) => string;
+  importProjectBundle: (
+    jsonText: string,
+    conflictStrategy?: "rename" | "replace"
+  ) => { project: ProfileProject; conflict: boolean };
 }
 
 export const DEFAULT_SECTIONS: ReadmeSection[] = [
@@ -328,6 +386,31 @@ export const useStore = create<StoreState>()(
       lastSavedAt: null,
       storageRecovered: false,
 
+      // Phase 7: Projects & Version History
+      projects: [
+        {
+          id: "default-project",
+          name: "My Profile README",
+          description: "Default ProfileForge GitHub profile workspace",
+          projectType: "developer-profile",
+          status: "active",
+          isFavorite: false,
+          tags: ["github-profile"],
+          templateId: null,
+          presetId: "midnight-cyber",
+          username: "",
+          sections: cloneSections(DEFAULT_SECTIONS),
+          collapsedSectionIds: [],
+          createdAt: "2026-01-01T00:00:00.000Z",
+          updatedAt: "2026-01-01T00:00:00.000Z",
+          lastOpenedAt: "2026-01-01T00:00:00.000Z",
+        },
+      ],
+      projectVersions: {},
+      saveStatus: "saved" as SaveStatus,
+      saveError: null,
+      isDirty: false,
+
       // History
       historyPast: [],
       historyFuture: [],
@@ -361,16 +444,18 @@ export const useStore = create<StoreState>()(
       setAnalyzeError: (analyzeError) => set({ analyzeError }),
 
       setSections: (sections) =>
-        set({ sections, lastSavedAt: new Date().toISOString() }),
+        set({ sections, isDirty: true, saveStatus: "unsaved", lastSavedAt: new Date().toISOString() }),
       setProjectTitle: (projectTitle) =>
-        set({ projectTitle, lastSavedAt: new Date().toISOString() }),
+        set({ projectTitle, isDirty: true, saveStatus: "unsaved", lastSavedAt: new Date().toISOString() }),
       setSelectedSectionId: (selectedSectionId) => set({ selectedSectionId }),
       setPreviewMode: (previewMode) => set({ previewMode }),
       setActivePreviewTab: (activePreviewTab) => set({ activePreviewTab }),
       dismissOnboarding: () => set({ hasDismissedOnboarding: true }),
       resetOnboarding: () => set({ hasDismissedOnboarding: false }),
       setTheme: (theme) => set({ theme }),
-      markSaved: () => set({ lastSavedAt: new Date().toISOString() }),
+      markSaved: () => {
+        get().saveActiveProject({ createCheckpoint: false });
+      },
 
       addSection: (section) => {
         const { sections, historyPast } = get();
@@ -379,6 +464,8 @@ export const useStore = create<StoreState>()(
           historyFuture: [],
           sections: [...sections, section],
           selectedSectionId: section.id,
+          isDirty: true,
+          saveStatus: "unsaved",
           lastSavedAt: new Date().toISOString(),
         });
       },
@@ -389,6 +476,8 @@ export const useStore = create<StoreState>()(
           historyPast: [...historyPast.slice(-20), sections],
           historyFuture: [],
           sections: sections.map((s) => (s.id === id ? { ...s, ...updates } : s)),
+          isDirty: true,
+          saveStatus: "unsaved",
           lastSavedAt: new Date().toISOString(),
         });
       },
@@ -401,6 +490,8 @@ export const useStore = create<StoreState>()(
           sections: sections.map((s) =>
             s.id === id ? { ...s, data: { ...s.data, ...dataUpdates } } : s
           ),
+          isDirty: true,
+          saveStatus: "unsaved",
           lastSavedAt: new Date().toISOString(),
         });
       },
@@ -786,6 +877,418 @@ export const useStore = create<StoreState>()(
         const { personalCreations } = get();
         set({ personalCreations: personalCreations.filter((c) => c.id !== id) });
       },
+
+      // --- Phase 7: Project Management Actions ---
+      createProject: (input) => {
+        const { projects, analyzedProfile, username } = get();
+        // Flush current active project before switching
+        get().saveActiveProject({ createCheckpoint: false });
+
+        const now = new Date().toISOString();
+        const name = sanitizeProjectName(input.name);
+        if (!name) {
+          throw new Error("Project name cannot be empty.");
+        }
+
+        let initialSections: ReadmeSection[] = [];
+        let templateId: string | null = input.templateId ?? null;
+        let presetId: TemplatePresetId | null = "midnight-cyber";
+
+        if (input.sourceProjectId) {
+          const src = projects.find((p) => p.id === input.sourceProjectId);
+          if (src) {
+            initialSections = cloneProjectSections(src.sections);
+            templateId = src.templateId;
+            presetId = src.presetId;
+          }
+        } else if (templateId) {
+          const starter = STARTER_TEMPLATES.find((t) => t.id === templateId);
+          if (starter) {
+            const profile = analyzedProfile || {
+              username: username || "octocat",
+              name: username || "Developer",
+            };
+            initialSections = starter.createSections(profile);
+            presetId = getTemplateMetadata(starter).themeConfig.presetId;
+          }
+        }
+
+        // Guarantee unique ID
+        let id = generateProjectId("proj");
+        const existingIds = new Set(projects.map((p) => p.id));
+        while (existingIds.has(id)) {
+          id = generateProjectId("proj");
+        }
+
+        const newProject: ProfileProject = {
+          id,
+          name,
+          description: (input.description || "").replace(/[<>]/g, "").trim().slice(0, 300),
+          projectType: input.projectType || "developer-profile",
+          status: input.status || "draft",
+          isFavorite: false,
+          tags: normalizeProjectTags(input.tags || []),
+          templateId,
+          presetId,
+          username: username || "",
+          sections: initialSections,
+          collapsedSectionIds: [],
+          createdAt: now,
+          updatedAt: now,
+          lastOpenedAt: now,
+        };
+
+        set({
+          projects: [newProject, ...get().projects],
+          projectId: newProject.id,
+          projectTitle: newProject.name,
+          sections: cloneProjectSections(newProject.sections),
+          selectedSectionId: newProject.sections[0]?.id ?? null,
+          collapsedSectionIds: [],
+          activeTemplateId: newProject.templateId,
+          activePresetId: newProject.presetId,
+          historyPast: [],
+          historyFuture: [],
+          isDirty: false,
+          saveStatus: "saved",
+          saveError: null,
+          lastSavedAt: now,
+        });
+
+        return newProject;
+      },
+
+      openProject: (id) => {
+        const state = get();
+        if (state.projectId !== id) {
+          state.saveActiveProject({ createCheckpoint: false });
+        }
+        const target = get().projects.find((p) => p.id === id);
+        if (!target) return false;
+
+        const now = new Date().toISOString();
+        const cloned = cloneProjectSections(target.sections);
+
+        set({
+          projects: get().projects.map((p) =>
+            p.id === id ? { ...p, lastOpenedAt: now } : p
+          ),
+          projectId: target.id,
+          projectTitle: target.name,
+          sections: cloned,
+          selectedSectionId: cloned[0]?.id ?? null,
+          collapsedSectionIds: [...target.collapsedSectionIds],
+          activeTemplateId: target.templateId,
+          activePresetId: target.presetId,
+          historyPast: [],
+          historyFuture: [],
+          isDirty: false,
+          saveStatus: "saved",
+          saveError: null,
+          lastSavedAt: target.updatedAt,
+        });
+
+        return true;
+      },
+
+      renameProject: (id, rawName) => {
+        const name = sanitizeProjectName(rawName);
+        if (!name) return;
+        const now = new Date().toISOString();
+        set((state) => ({
+          projects: state.projects.map((p) =>
+            p.id === id ? { ...p, name, updatedAt: now } : p
+          ),
+          projectTitle: state.projectId === id ? name : state.projectTitle,
+        }));
+      },
+
+      updateProjectMeta: (id, updates) => {
+        const now = new Date().toISOString();
+        set((state) => ({
+          projects: state.projects.map((p) => {
+            if (p.id !== id) return p;
+            const nextName =
+              updates.name !== undefined
+                ? sanitizeProjectName(updates.name) || p.name
+                : p.name;
+            const nextTags =
+              updates.tags !== undefined
+                ? normalizeProjectTags(updates.tags)
+                : p.tags;
+            const nextDesc =
+              updates.description !== undefined
+                ? updates.description.replace(/[<>]/g, "").trim().slice(0, 300)
+                : p.description;
+            return {
+              ...p,
+              ...updates,
+              name: nextName,
+              tags: nextTags,
+              description: nextDesc,
+              updatedAt: now,
+            };
+          }),
+          projectTitle:
+            state.projectId === id && updates.name !== undefined
+              ? sanitizeProjectName(updates.name) || state.projectTitle
+              : state.projectTitle,
+        }));
+      },
+
+      duplicateProject: (id) => {
+        const src = get().projects.find((p) => p.id === id);
+        if (!src) return null;
+        return get().createProject({
+          name: `${src.name} (Copy)`,
+          description: src.description,
+          projectType: src.projectType,
+          tags: src.tags,
+          status: "draft",
+          sourceProjectId: src.id,
+        });
+      },
+
+      toggleProjectFavorite: (id) => {
+        set((state) => ({
+          projects: state.projects.map((p) =>
+            p.id === id ? { ...p, isFavorite: !p.isFavorite } : p
+          ),
+        }));
+      },
+
+      archiveProject: (id) => {
+        const now = new Date().toISOString();
+        set((state) => ({
+          projects: state.projects.map((p) =>
+            p.id === id ? { ...p, status: "archived", updatedAt: now } : p
+          ),
+        }));
+      },
+
+      restoreProject: (id) => {
+        const now = new Date().toISOString();
+        set((state) => ({
+          projects: state.projects.map((p) =>
+            p.id === id ? { ...p, status: "active", updatedAt: now } : p
+          ),
+        }));
+      },
+
+      deleteProject: (id) => {
+        const { projects, projectId, projectVersions } = get();
+        // Prevent accidental deletion of the currently active project when it is the only one
+        if (id === projectId || projects.length <= 1) {
+          return false;
+        }
+        const nextVersions = { ...projectVersions };
+        delete nextVersions[id];
+        set({
+          projects: projects.filter((p) => p.id !== id),
+          projectVersions: nextVersions,
+        });
+        return true;
+      },
+
+      saveActiveProject: (options) => {
+        const state = get();
+        // Stale-save prevention: abort if active project changed before delayed save ran
+        if (options?.expectedProjectId && options.expectedProjectId !== state.projectId) {
+          return false;
+        }
+
+        const now = new Date().toISOString();
+        const activeName = sanitizeProjectName(state.projectTitle) || "Untitled Project";
+        const clonedSections = cloneProjectSections(state.sections);
+
+        try {
+          const exists = state.projects.some((p) => p.id === state.projectId);
+          const updatedProjects = exists
+            ? state.projects.map((p) =>
+                p.id === state.projectId
+                  ? {
+                      ...p,
+                      name: activeName,
+                      sections: clonedSections,
+                      collapsedSectionIds: [...state.collapsedSectionIds],
+                      templateId: state.activeTemplateId,
+                      presetId: state.activePresetId,
+                      username: state.username,
+                      updatedAt: now,
+                    }
+                  : p
+              )
+            : [
+                {
+                  id: state.projectId,
+                  name: activeName,
+                  description: "",
+                  projectType: "developer-profile" as ProjectType,
+                  status: "active" as ProjectStatus,
+                  isFavorite: false,
+                  tags: [],
+                  templateId: state.activeTemplateId,
+                  presetId: state.activePresetId,
+                  username: state.username,
+                  sections: clonedSections,
+                  collapsedSectionIds: [...state.collapsedSectionIds],
+                  createdAt: now,
+                  updatedAt: now,
+                  lastOpenedAt: now,
+                },
+                ...state.projects,
+              ];
+
+          set({
+            projects: updatedProjects,
+            isDirty: false,
+            saveStatus: "saved",
+            saveError: null,
+            lastSavedAt: now,
+          });
+
+          if (options?.createCheckpoint) {
+            get().createVersionCheckpoint(
+              options.checkpointLabel || "Manual Save",
+              `${clonedSections.length} sections`
+            );
+          }
+
+          return true;
+        } catch (err) {
+          set({
+            saveStatus: "error",
+            saveError: err instanceof Error ? err.message : "Failed to save project.",
+          });
+          return false;
+        }
+      },
+
+      setSaveStatus: (saveStatus, saveError = null) => set({ saveStatus, saveError }),
+
+      createVersionCheckpoint: (label = "Checkpoint", summary) => {
+        const state = get();
+        const version: ProjectVersion = {
+          versionId: generateProjectId("ver"),
+          projectId: state.projectId,
+          createdAt: new Date().toISOString(),
+          label: sanitizeProjectName(label) || "Checkpoint",
+          summary: summary || `${state.sections.length} sections`,
+          projectTitle: state.projectTitle,
+          templateId: state.activeTemplateId,
+          presetId: state.activePresetId,
+          sections: cloneProjectSections(state.sections),
+        };
+
+        const existing = state.projectVersions[state.projectId] || [];
+        const nextList = [version, ...existing].slice(0, MAX_VERSIONS_PER_PROJECT);
+
+        set({
+          projectVersions: {
+            ...state.projectVersions,
+            [state.projectId]: nextList,
+          },
+        });
+
+        return version;
+      },
+
+      restoreVersion: (versionId) => {
+        const state = get();
+        const list = state.projectVersions[state.projectId] || [];
+        const target = list.find((v) => v.versionId === versionId);
+        if (!target) return false;
+
+        // Create a recovery checkpoint of the current state before restoring
+        state.createVersionCheckpoint(
+          "Auto-Recovery (Before Restore)",
+          `${state.sections.length} sections`
+        );
+
+        const restoredSections = cloneProjectSections(target.sections);
+        const now = new Date().toISOString();
+
+        set((curr) => ({
+          historyPast: [...curr.historyPast.slice(-20), curr.sections],
+          historyFuture: [],
+          sections: restoredSections,
+          projectTitle: target.projectTitle || curr.projectTitle,
+          activeTemplateId: target.templateId,
+          activePresetId: target.presetId,
+          selectedSectionId: restoredSections[0]?.id ?? null,
+          isDirty: false,
+          saveStatus: "saved",
+          lastSavedAt: now,
+          projects: curr.projects.map((p) =>
+            p.id === curr.projectId
+              ? {
+                  ...p,
+                  name: target.projectTitle || p.name,
+                  sections: restoredSections,
+                  templateId: target.templateId,
+                  presetId: target.presetId,
+                  updatedAt: now,
+                }
+              : p
+          ),
+        }));
+
+        return true;
+      },
+
+      exportProjectBundle: (id) => {
+        const state = get();
+        const targetId = id || state.projectId;
+        if (targetId === state.projectId) {
+          state.saveActiveProject({ createCheckpoint: false });
+        }
+        const project = get().projects.find((p) => p.id === targetId);
+        if (!project) {
+          throw new Error("Project not found for export.");
+        }
+        const versions = get().projectVersions[targetId] || [];
+        return serializeProjectBundle(project, versions);
+      },
+
+      importProjectBundle: (jsonText, conflictStrategy = "rename") => {
+        const { project: parsedProject, versions } = parseAndMigrateProjectImport(jsonText);
+        const state = get();
+        const existingIndex = state.projects.findIndex((p) => p.id === parsedProject.id);
+        const conflict = existingIndex !== -1;
+
+        let finalProject = parsedProject;
+        if (conflict && conflictStrategy === "rename") {
+          const existingIds = new Set(state.projects.map((p) => p.id));
+          let newId = generateProjectId("proj");
+          while (existingIds.has(newId)) newId = generateProjectId("proj");
+          finalProject = {
+            ...parsedProject,
+            id: newId,
+            name: `${parsedProject.name} (Imported)`,
+            updatedAt: new Date().toISOString(),
+          };
+        }
+
+        const nextProjects =
+          conflict && conflictStrategy === "replace"
+            ? state.projects.map((p) => (p.id === finalProject.id ? finalProject : p))
+            : [finalProject, ...state.projects];
+
+        const nextVersions = { ...state.projectVersions };
+        if (versions.length > 0) {
+          nextVersions[finalProject.id] = versions.map((v) => ({
+            ...v,
+            projectId: finalProject.id,
+          }));
+        }
+
+        set({
+          projects: nextProjects,
+          projectVersions: nextVersions,
+        });
+
+        return { project: finalProject, conflict };
+      },
     }),
     {
       name: STORAGE_KEY,
@@ -799,25 +1302,80 @@ export const useStore = create<StoreState>()(
           } as Partial<StoreState>;
         }
         const s = persistedState as Partial<StoreState>;
-        if (version < 4) {
+        const safeSections =
+          Array.isArray(s.sections) && s.sections.length > 0
+            ? s.sections
+            : cloneSections(DEFAULT_SECTIONS);
+        const safeProjectId = s.projectId || "default-project";
+        const safeProjectTitle = s.projectTitle || "My Profile README";
+        const now = new Date().toISOString();
+
+        if (version < 5) {
+          const existingProjects = Array.isArray(s.projects) ? s.projects : [];
+          const hasActiveProject = existingProjects.some((p) => p.id === safeProjectId);
+          const migratedProjects: ProfileProject[] = hasActiveProject
+            ? existingProjects
+            : [
+                {
+                  id: safeProjectId,
+                  name: safeProjectTitle,
+                  description: "Migrated ProfileForge workspace",
+                  projectType: "developer-profile",
+                  status: "active",
+                  isFavorite: false,
+                  tags: [],
+                  templateId: s.activeTemplateId ?? null,
+                  presetId: s.activePresetId ?? "midnight-cyber",
+                  username: s.username || "",
+                  sections: cloneProjectSections(safeSections),
+                  collapsedSectionIds: Array.isArray(s.collapsedSectionIds)
+                    ? s.collapsedSectionIds
+                    : [],
+                  createdAt: s.lastSavedAt || now,
+                  updatedAt: s.lastSavedAt || now,
+                  lastOpenedAt: now,
+                },
+                ...existingProjects,
+              ];
+
           return {
             ...s,
-            sections: Array.isArray(s.sections) && s.sections.length > 0 ? s.sections : cloneSections(DEFAULT_SECTIONS),
-            collapsedSectionIds: Array.isArray(s.collapsedSectionIds) ? s.collapsedSectionIds : [],
+            projectId: safeProjectId,
+            projectTitle: safeProjectTitle,
+            sections: safeSections,
+            collapsedSectionIds: Array.isArray(s.collapsedSectionIds)
+              ? s.collapsedSectionIds
+              : [],
             savedTemplates: Array.isArray(s.savedTemplates) ? s.savedTemplates : [],
             templateBackup: s.templateBackup ?? null,
             hasDismissedOnboarding: s.hasDismissedOnboarding ?? false,
             theme: s.theme ?? "dark",
             activeTemplateId: s.activeTemplateId ?? null,
-            favoriteTemplateIds: Array.isArray(s.favoriteTemplateIds) ? s.favoriteTemplateIds : [],
-            recentTemplateIds: Array.isArray(s.recentTemplateIds) ? s.recentTemplateIds : [],
+            favoriteTemplateIds: Array.isArray(s.favoriteTemplateIds)
+              ? s.favoriteTemplateIds
+              : [],
+            recentTemplateIds: Array.isArray(s.recentTemplateIds)
+              ? s.recentTemplateIds
+              : [],
             activePresetId: s.activePresetId ?? "midnight-cyber",
+            personalCreations: Array.isArray(s.personalCreations)
+              ? s.personalCreations
+              : [],
+            projects: migratedProjects,
+            projectVersions:
+              s.projectVersions && typeof s.projectVersions === "object"
+                ? s.projectVersions
+                : {},
+            saveStatus: "saved",
+            saveError: null,
+            isDirty: false,
           };
         }
         return s;
       },
       partialize: (state) => ({
         username: state.username,
+        projectId: state.projectId,
         projectTitle: state.projectTitle,
         sections: state.sections,
         collapsedSectionIds: state.collapsedSectionIds,
@@ -831,6 +1389,8 @@ export const useStore = create<StoreState>()(
         recentTemplateIds: state.recentTemplateIds,
         activePresetId: state.activePresetId,
         personalCreations: state.personalCreations,
+        projects: state.projects,
+        projectVersions: state.projectVersions,
         lastSavedAt: state.lastSavedAt,
         theme: state.theme,
       }),

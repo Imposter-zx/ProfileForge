@@ -16,6 +16,7 @@ import {
   Palette,
   ChevronDown,
   ArrowRight,
+  FolderKanban,
 } from "lucide-react";
 import { GitHubIcon } from "../ui/GitHubIcon";
 import { Button } from "../ui/Button";
@@ -58,6 +59,11 @@ export function Navbar() {
       href: "/studio",
       label: "Build README",
       icon: <Layers className="w-4 h-4" />,
+    },
+    {
+      href: "/projects",
+      label: "Projects",
+      icon: <FolderKanban className="w-4 h-4" />,
     },
     {
       href: "/templates",

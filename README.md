@@ -74,6 +74,16 @@ Because GitHub Pages hosts a static export (`output: "export"`), privileged OAut
 
 ---
 
+## Phase 7 — Project Management Architecture
+
+- **Data Model (`lib/projects/model.ts`):** `ProfileProject` (stable unique ID, name, description, `projectType`, `status`: `draft | active | archived`, `isFavorite`, normalized `tags`, `templateId`, `presetId`, `sections`, timestamps) and `ProjectVersion` snapshots.
+- **Persistence & Migration (`lib/store.ts`):** `STORAGE_SCHEMA_VERSION = 5` backed by Zustand `persist` + `createSafeStorage()`. Existing v1–v4 single-project workspaces automatically migrate into `projects[]` without losing sections, custom templates, theme preferences, or Personal ASCII Creations.
+- **Autosave & Stale-Save Protection:** `StudioLayout` debounces edits (800ms) with `expectedProjectId` guards, surfaces `Saved` / `Saving...` / `Unsaved` / `Save failed` states, warns on `beforeunload` when dirty, and keeps autosave separate from version history.
+- **Version History (`ProjectHistoryModal`):** Stores up to `15` snapshots per project (`MAX_VERSIONS_PER_PROJECT = 15`), supports live Markdown preview & line-by-line diff comparison, and creates an automatic recovery checkpoint before restoring any older version.
+- **Import / Export:** Exports portable `.profileforge.json` bundles (zero tokens/secrets) and validates/migrates Phase 7 bundles plus legacy v1/v2 exports with conflict resolution (`Import as Copy` or `Replace Existing`) and a 2 MB size cap.
+
+---
+
 ## Development & Testing
 
 ```bash
